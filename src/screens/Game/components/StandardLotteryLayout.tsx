@@ -2893,8 +2893,8 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
 
             <View style={[styles.modalInnerBody, { paddingBottom: Math.max(16, insets.bottom + 16) }]}>
               {isLottoGame ? (
-                // Lotto 535 Grid Selector: Main (1-35) + Special (1-12)
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+                // Lotto 535/570 Grid Selector: Main + Special
+                <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScrollGrid}>
                   {/* Main Grid */}
                   <View style={styles.modalGrid}>
                     {Array.from({ length: maxNumber }, (_, i) => i + 1).map((val) => {
@@ -3020,7 +3020,7 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
                 </View>
               ) : (
                 // Number Selection Grid for Power/Mega/Lotto
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScrollGrid}>
+                <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScrollGrid}>
                   <View style={styles.modalGrid}>
                     {Array.from({ length: (isLotoCap || isTruotLoto) ? 100 : maxNumber }, (_, i) => {
                       const val = (isLotoCap || isTruotLoto || isLoto235) ? i : i + 1;

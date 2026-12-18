@@ -1304,6 +1304,7 @@ export default function KenoGameLayout({ route, navigation }: any) {
               <View style={[styles.modalInnerBody, { paddingBottom: Math.max(16, insets.bottom + 16) }]}>
                 {/* 80 grid numbers scroll (10 columns grid) */}
                 <ScrollView
+                  style={{ flexShrink: 1 }}
                   showsVerticalScrollIndicator={false}
                   contentContainerStyle={styles.modalScrollGrid}
                 >

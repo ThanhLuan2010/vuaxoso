@@ -1,27 +1,71 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Linking, Modal } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Linking, Modal, StyleProp, ViewStyle } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import Toast from 'react-native-toast-message';
 import { useAppStore } from '../../store/useAppStore';
 import { COLORS, TYPOGRAPHY, SPACING, BORDER_RADIUS } from '../../theme/theme';
-import { Headset } from 'lucide-react-native';
+import { Headset, Eye, EyeOff } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+type PasswordInputProps = React.ComponentProps<typeof TextInput> & {
+  visible: boolean;
+  onToggleVisible: () => void;
+  hasError?: boolean;
+  containerStyle?: StyleProp<ViewStyle>;
+};
+
+function PasswordInput({
+  visible,
+  onToggleVisible,
+  hasError,
+  containerStyle,
+  style,
+  ...rest
+}: PasswordInputProps) {
+  return (
+    <View style={[styles.passwordContainer, hasError && styles.inputError, containerStyle]}>
+      <TextInput
+        {...rest}
+        style={[styles.passwordInput, style]}
+        secureTextEntry={!visible}
+        placeholderTextColor={rest.placeholderTextColor ?? COLORS.gray400}
+      />
+      <TouchableOpacity
+        style={styles.eyeBtn}
+        onPress={onToggleVisible}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        accessibilityRole="button"
+        accessibilityLabel={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+      >
+        {visible ? (
+          <Eye size={20} color={COLORS.gray500} />
+        ) : (
+          <EyeOff size={20} color={COLORS.gray500} />
+        )}
+      </TouchableOpacity>
+    </View>
+  );
+}
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const [isRegister, setIsRegister] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [expiredModalVisible, setExpiredModalVisible] = useState(false);
   const [expiredPhone, setExpiredPhone] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [showExpiredOldPass, setShowExpiredOldPass] = useState(false);
+  const [showExpiredNewPass, setShowExpiredNewPass] = useState(false);
 
   const { login, register: registerApi } = useAppStore();
   const { control, handleSubmit, formState: { errors }, reset } = useForm();
 
   const toggleMode = () => {
     setIsRegister(!isRegister);
+    setShowPassword(false);
     reset(); // clear form
   };
 
@@ -48,6 +92,8 @@ export default function LoginScreen() {
         setExpiredModalVisible(false);
         setOldPassword('');
         setNewPassword('');
+        setShowExpiredOldPass(false);
+        setShowExpiredNewPass(false);
       } else {
         Toast.show({ type: 'error', text1: 'Lỗi', text2: data.message || 'Lỗi đổi mật khẩu' });
       }
@@ -145,14 +191,14 @@ export default function LoginScreen() {
             }
           }}
           render={({ field: { onChange, onBlur, value } }) => (
-            <TextInput
-              style={[styles.input, errors.password && styles.inputError]}
+            <PasswordInput
               placeholder="Mật khẩu"
               onBlur={onBlur}
               onChangeText={onChange}
               value={value}
-              secureTextEntry
-              placeholderTextColor={COLORS.gray400}
+              visible={showPassword}
+              onToggleVisible={() => setShowPassword(prev => !prev)}
+              hasError={Boolean(errors.password)}
             />
           )}
           name="password"
@@ -195,23 +241,31 @@ export default function LoginScreen() {
             <Text style={styles.modalTitle}>Mật Khẩu Đã Hết Hạn</Text>
             <Text style={styles.modalDesc}>Mật khẩu của bạn đã quá hạn sử dụng (2 tháng). Vui lòng đổi mật khẩu mới để tiếp tục.</Text>
             
-            <TextInput
-              style={styles.input}
+            <PasswordInput
               placeholder="Mật khẩu hiện tại"
-              secureTextEntry
+              visible={showExpiredOldPass}
+              onToggleVisible={() => setShowExpiredOldPass(prev => !prev)}
               value={oldPassword}
               onChangeText={setOldPassword}
             />
-            <TextInput
-              style={[styles.input, { marginTop: 10 }]}
+            <PasswordInput
+              containerStyle={{ marginTop: 10 }}
               placeholder="Mật khẩu mới (tối thiểu 6 ký tự)"
-              secureTextEntry
+              visible={showExpiredNewPass}
+              onToggleVisible={() => setShowExpiredNewPass(prev => !prev)}
               value={newPassword}
               onChangeText={setNewPassword}
             />
 
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 20 }}>
-              <TouchableOpacity style={[styles.btn, { flex: 1, marginRight: 10, backgroundColor: COLORS.gray400 }]} onPress={() => setExpiredModalVisible(false)}>
+              <TouchableOpacity
+                style={[styles.btn, { flex: 1, marginRight: 10, backgroundColor: COLORS.gray400 }]}
+                onPress={() => {
+                  setExpiredModalVisible(false);
+                  setShowExpiredOldPass(false);
+                  setShowExpiredNewPass(false);
+                }}
+              >
                 <Text style={styles.btnText}>Huỷ</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.btn, { flex: 1 }]} onPress={handleResetPassword} disabled={resetLoading}>
@@ -249,6 +303,24 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     fontSize: 16,
     color: COLORS.textDark,
+  },
+  passwordContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: BORDER_RADIUS.md,
+  },
+  passwordInput: {
+    flex: 1,
+    padding: SPACING.md,
+    fontSize: 16,
+    color: COLORS.textDark,
+  },
+  eyeBtn: {
+    paddingHorizontal: SPACING.md,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   inputError: {
     borderColor: '#E51F27',

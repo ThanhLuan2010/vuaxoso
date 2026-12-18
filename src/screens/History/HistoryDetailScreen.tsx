@@ -577,8 +577,8 @@ export default function HistoryDetailScreen() {
       const g1Last4 = g1.slice(-4);
       const g1First4 = g1.slice(0, 4);
 
-      const allLast2Set = new Set(w.map(n => String(n).trim().slice(-2)));
-      const allFirst2 = w.map(n => String(n).trim().slice(0, 2));
+      const allLast2Set = new Set(w.map(n => String(n || '').trim().padStart(2, '0').slice(-2)));
+      const allFirst2 = w.map(n => String(n || '').trim().padStart(2, '0').slice(0, 2));
       const allLast3 = w.filter(n => n.length >= 3).map(n => String(n).trim().slice(-3));
       const allLast4 = w.filter(n => n.length >= 4).map(n => String(n).trim().slice(-4));
 
@@ -1085,8 +1085,8 @@ export default function HistoryDetailScreen() {
     const g1Last4 = g1.slice(-4);
     const g1First4 = g1.slice(0, 4);
 
-    const allLast2Set = new Set(w.map(num => String(num).trim().slice(-2)));
-    const allFirst2 = w.map(num => String(num).trim().slice(0, 2));
+    const allLast2Set = new Set(w.map(num => String(num || '').trim().padStart(2, '0').slice(-2)));
+    const allFirst2 = w.map(num => String(num || '').trim().padStart(2, '0').slice(0, 2));
 
     let g3Pool: string[] = [];
     let g4Pool: string[] = [];
@@ -1323,7 +1323,7 @@ export default function HistoryDetailScreen() {
         pType.includes('lô 2 số đầu') || pType.includes('lo 2 so dau') ||
         pType.includes('lô đầu số') || pType.includes('lo dau so')
       ) {
-        return userBetNumbers.has(cleanWin.slice(0, 2));
+        return userBetNumbers.has(cleanWin.padStart(2, '0').slice(0, 2));
       }
 
       // 7. Lô 2 số / Lô 2 số 1k (Bao lô 2 số thông thường): TÍCH VÀO 2 SỐ CUỐI
@@ -2242,7 +2242,7 @@ export default function HistoryDetailScreen() {
                   {itemNumbers.map((n: string, i: number) => {
                     const isMax4d = (ticket?.gameType || '').toLowerCase().includes('max_4d') || (ticket?.gameType || '').toLowerCase().includes('max4d');
                     const isMax3d = (ticket?.gameType || '').toLowerCase().includes('max_3d') || (ticket?.gameType || '').toLowerCase().includes('max3d');
-                    const isWinNum = isMax4d ? isMax4dDigitMatch(item, i) : isMax3d ? isMax3dDigitMatch(item, i) : (isLode ? isLodeBetNumberMatch(n, item) : isNumberMatch(n));
+                    const isWinNum = isMax4d ? isMax4dDigitMatch(item, i) : isMax3d ? isMax3dDigitMatch(item, i) : ((isLode || isKienThiet) ? isLodeBetNumberMatch(n, item) : isNumberMatch(n));
                     const isMax3dGame = ticket?.gameType?.toLowerCase().includes('max_3d') || ticket?.gameType === 'max_3d' || ticket?.gameType === 'max_3d_pro';
                     const isSplitPlayType = ticket?.playType === 'Max3D+' ||
                       ticket?.playType === 'Max3D Pro' ||
@@ -2303,7 +2303,7 @@ export default function HistoryDetailScreen() {
           data={selectedNumbers}
           keyExtractor={(_, index) => index.toString()}
           renderItem={({ item, index }) => {
-            const isWinningNumber = isLode ? isLodeBetNumberMatch(item) : (isNumberMatch(item) || (ticket?.winningNumbers && ticket.winningNumbers.includes(item)));
+            const isWinningNumber = (isLode || isKienThiet) ? isLodeBetNumberMatch(item) : (isNumberMatch(item) || (ticket?.winningNumbers && ticket.winningNumbers.includes(item)));
             return (
               <View style={{
                 paddingVertical: 12,

@@ -457,7 +457,8 @@ export const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
-    maxHeight: SCREEN_HEIGHT * 0.85,
+    maxHeight: '85%',
+    overflow: 'hidden',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -468,6 +469,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 14,
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
+    flexShrink: 0,
   },
   modalTitle: {
     fontSize: 16,
@@ -479,6 +481,7 @@ export const styles = StyleSheet.create({
   },
   modalInnerBody: {
     padding: 16,
+    flexShrink: 1,
   },
   modalScrollGrid: {
     paddingBottom: 12,
@@ -511,6 +514,7 @@ export const styles = StyleSheet.create({
   newModalFooter: {
     marginTop: 14,
     gap: 12,
+    flexShrink: 0,
   },
   modalActionButtonsRow: {
     flexDirection: 'row',
