@@ -73,8 +73,9 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
       const curDraw = (drawCycles && drawCycles.length > 0)
         ? (drawCycles.find((d: any) => (payload.drawIds || selectedDraws)?.includes(d.id)) || drawCycles[0])
         : null;
+      const cleanDrawCode = curDraw?.drawCode ? String(curDraw.drawCode).replace(/^#+/, '').trim() : '';
       const drawDateStr = curDraw 
-        ? `${curDraw.drawCode ? `Kỳ #${curDraw.drawCode} - ` : ''}${curDraw.dateStr || curDraw.date || ''}` 
+        ? (curDraw.dateStr || curDraw.date || (cleanDrawCode ? `Kỳ #${cleanDrawCode}` : ''))
         : (payload.drawDate || undefined);
 
       addToCart({
@@ -85,6 +86,8 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
         cost: totalCost,
         baseCost: payload.boards[0]?.cost || 10000,
         quantity: payload.drawIds ? payload.drawIds.length : 1,
+        drawId: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawId,
+        drawCode: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawCode,
         drawDate: payload.drawDate || drawDateStr,
         provinceName: payload.provinceName || route.params?.provinceName,
         boards: payload.boards, // Quan trọng: lưu lại danh sách boards gốc để checkout bóc tách lại
@@ -96,12 +99,15 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
       const curDraw = (drawCycles && drawCycles.length > 0)
         ? (drawCycles.find((d: any) => (payload.drawIds || selectedDraws)?.includes(d.id)) || drawCycles[0])
         : null;
+      const cleanDrawCode = curDraw?.drawCode ? String(curDraw.drawCode).replace(/^#+/, '').trim() : '';
       const drawDateStr = curDraw 
-        ? `${curDraw.drawCode ? `Kỳ #${curDraw.drawCode} - ` : ''}${curDraw.dateStr || curDraw.date || ''}` 
+        ? (curDraw.dateStr || curDraw.date || (cleanDrawCode ? `Kỳ #${cleanDrawCode}` : ''))
         : (payload.drawDate || undefined);
 
       navigation.navigate('GamePayment', {
         ...payload,
+        drawId: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawId,
+        drawCode: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawCode,
         drawDate: payload.drawDate || drawDateStr,
         provinceName: payload.provinceName || route.params?.provinceName,
       });
@@ -1191,9 +1197,10 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
       Toast.show({ type: 'error', text1: 'Lỗi', text2: `Dãy ${invalidBoard.id} chưa chọn đủ số.` });
       return;
     }
+    const isDT123 = thanTaiPlayType === 'Điện toán 1-2-3';
     processCheckout({
-      gameId,
-      gameName,
+      gameId: isDT123 ? 'dientoan_123' : 'than_tai_4',
+      gameName: isDT123 ? 'ĐIỆN TOÁN 1*2*3' : 'ĐIỆN TOÁN Thần Tài',
       playType: thanTaiPlayType,
       drawIds: selectedDraws,
       boards: activeBoards.map(b => ({
@@ -1590,7 +1597,12 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
       // Map UI gameId to backend game code
       let mappedGameCode = gameId;
       if (gameId === 'bao_keno' || gameId === 'clln_keno') mappedGameCode = 'keno';
-      if (gameId === 'max_3d' && standardPlayType === 'Max3D Pro') mappedGameCode = 'max_3d_pro';
+      // Max 3D, Max 3D+, Max 3D Pro dùng chung kỳ quay của max_3d
+      if (gameId === 'max_3d') mappedGameCode = 'max_3d';
+      if (gameId === 'than_tai_4' && thanTaiPlayType === 'Điện toán 1-2-3') mappedGameCode = 'dientoan_123';
+      if (['loto_235', 'loto_cap', 'truot_loto', 'bao_loto_2'].includes(gameId)) {
+        mappedGameCode = 'MB';
+      }
 
       const nowMs = Date.now();
 
@@ -1598,41 +1610,7 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
         (d: any) => d.game && d.game.code === mappedGameCode && new Date(d.closeTime).getTime() > nowMs
       );
 
-      if ((mappedGameCode === 'truot_loto' || mappedGameCode === 'loto_cap') && activeDrawsForCurrent.length === 0) {
-        const generatedDraws: any[] = [];
-        const now = new Date();
-        const todayCutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 10, 0);
-        let startDayOffset = 0;
-        if (now.getTime() >= todayCutoff.getTime()) {
-          startDayOffset = 1;
-        }
 
-        for (let i = 0; i < 10; i++) {
-          const drawDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + startDayOffset + i, 18, 10, 0);
-          const day = String(drawDate.getDate()).padStart(2, '0');
-          const month = String(drawDate.getMonth() + 1).padStart(2, '0');
-          const year = drawDate.getFullYear();
-          const dateFormatted = `${day}/${month}/${year} 18:15`;
-          const drawNum = 1612 + startDayOffset + i;
-          const drawCode = `#${drawNum}`;
-
-          generatedDraws.push({
-            id: `truot_${year}${month}${day}`,
-            drawCode: drawCode,
-            label: `${drawCode} - ${dateFormatted}`,
-            timeStr: '18:15:00',
-            dateStr: dateFormatted,
-            closeTime: drawDate.toISOString(),
-          });
-        }
-        setDrawCycles(generatedDraws);
-        setSelectedDrawIndex(0);
-        setSelectedDraws([generatedDraws[0].id]);
-        const closeTimeMs = new Date(generatedDraws[0].closeTime).getTime();
-        setCountdown(Math.max(0, Math.floor((closeTimeMs - Date.now()) / 1000)));
-        setIsDrawLoading(false);
-        return;
-      }
 
       if (mappedGameCode === 'max_4d' && (!draws || draws.filter((d: any) => d.game && d.game.code === 'max_4d' && new Date(d.closeTime).getTime() > nowMs).length === 0)) {
         const generatedDraws: any[] = [];
@@ -1742,12 +1720,12 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
   useFocusEffect(
     useCallback(() => {
       fetchActiveDraw();
-    }, [gameId, standardPlayType])
+    }, [gameId, standardPlayType, thanTaiPlayType])
   );
 
   useEffect(() => {
     fetchActiveDraw();
-  }, [gameId, standardPlayType]);
+  }, [gameId, standardPlayType, thanTaiPlayType]);
 
   useEffect(() => {
     if (countdown === 0) {
@@ -1820,6 +1798,9 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
                   ]}
                   onPress={() => {
                     setThanTaiPlayType(type);
+                    setSelectedDraws([]);
+                    setSelectedDrawIndex(0);
+                    setDrawCycles([]);
                     setStandardBoards([
                       { id: 'A', numbers: [], isTC: false, multiplier: 10000 },
                       { id: 'B', numbers: [], isTC: false, multiplier: 10000 },

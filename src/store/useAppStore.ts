@@ -39,6 +39,7 @@ export interface CartItem {
   gameId: string;
   gameName: string;
   numbers: string[];
+  specialNumbers?: string[];
   cost: number;
   quantity: number;
   playType?: string;
@@ -62,6 +63,7 @@ export interface PurchaseRecord {
   id: string;
   gameName: string;
   numbers: string[];
+  specialNumbers?: string[];
   cost: number;
   quantity: number;
   date: string;
@@ -427,6 +429,7 @@ export const useAppStore = create<AppState>()(
                 id: 'A',
                 playType: itemPlayType,
                 numbers: Array.isArray(item.numbers) ? item.numbers : [item.numbers],
+                specialNumbers: item.specialNumbers,
                 cost: (item.cost || 10000) * (item.quantity || 1),
                 baseCost: item.baseCost || item.cost || 10000,
                 unitAmount: item.unitAmount || item.baseCost || item.cost || 10000,
@@ -449,12 +452,20 @@ export const useAppStore = create<AppState>()(
             };
           });
 
-          // Gửi toàn bộ 200+ vé trong 1 request duy nhất cực nhanh
+          // Gửi toàn bộ danh sách vé trong 1 request duy nhất cực nhanh
           const res = await api.post('/orders/checkout', { orders: ordersPayload, clearCart: true });
 
-          // Cập nhật lại số dư và làm trống giỏ hàng
-          await get().fetchProfile();
-          await get().clearCart();
+          // Cập nhật ngay lập tức local store không cần chờ round-trip phụ
+          set((state) => ({
+            cart: [],
+            user: (state.user && typeof res.data?.newBalance === 'number')
+              ? { ...state.user, balance: res.data.newBalance }
+              : state.user
+          }));
+
+          // Đồng bộ lại profile và badge thông báo ngầm ở background
+          get().fetchProfile().catch(() => {});
+          get().fetchUnreadNotificationsCount().catch(() => {});
 
           const successMsg = res.data?.message || `Thanh toán thành công ${ordersPayload.length} vé!`;
           return { success: true, message: successMsg };

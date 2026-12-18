@@ -45,11 +45,20 @@ export default function HistoryTicketCard({ ticket, index, prevTicket }: History
       case 'loto_cap': ticketTypeStr = 'LÔ TÔ CẶP'; break;
       case 'than_tai_4': ticketTypeStr = 'THẦN TÀI 4'; break;
       case 'dientoan_636': ticketTypeStr = 'ĐIỆN TOÁN 636'; break;
+      case 'dientoan_123':
+      case 'dientoan123': ticketTypeStr = 'Đ.TOÁN 123'; break;
+      case 'bingo18':
+      case 'bingo_18': ticketTypeStr = 'BINGO 18'; break;
       default: ticketTypeStr = ticket.gameType ? ticket.gameType.replace(/_/g, ' ').toUpperCase() : 'VÉ SỐ'; break;
     }
   }
 
   const isWinning = ticket.isWinner === true || (ticket.prizeAmount != null && Number(ticket.prizeAmount) > 0);
+  const isMax3dGame = ticket.gameType?.toLowerCase().includes('max_3d') || ticket.gameType === 'max_3d' || ticket.gameType === 'max_3d_pro';
+  const isSplitPlayType = ticket.playType === 'Max3D+' || 
+    ticket.playType === 'Max3D Pro' || 
+    ticket.playType?.includes('+') || 
+    ticket.playType?.toLowerCase().includes('pro');
   const formattedPrice = (ticket.totalCost || 0).toLocaleString('vi-VN') + 'đ';
   const dateObj = new Date(ticket.createdAt || Date.now());
   const timeStr = `${String(dateObj.getHours()).padStart(2, '0')}:${String(dateObj.getMinutes()).padStart(2, '0')}:${String(dateObj.getSeconds()).padStart(2, '0')} - ${String(dateObj.getDate()).padStart(2, '0')}/${String(dateObj.getMonth() + 1).padStart(2, '0')}/${dateObj.getFullYear()}`;
@@ -66,7 +75,7 @@ export default function HistoryTicketCard({ ticket, index, prevTicket }: History
       <TouchableOpacity
         style={[styles.ticketCard, isWinning && styles.ticketCardWinning]}
         activeOpacity={0.8}
-        onPress={() => navigation.navigate('HistoryDetail', { ticket })}
+        onPress={() => navigation.navigate('HistoryDetail', { ticket, orderId: ticket.orderId || ticket._id })}
       >
         <View style={[styles.ticketLeft, isWinning && styles.ticketLeftWinning]}>
           <Text style={[styles.ticketType, isWinning && { color: '#E11D48' }]}>{ticketTypeStr}</Text>
@@ -117,15 +126,29 @@ export default function HistoryTicketCard({ ticket, index, prevTicket }: History
                 return (
                   <View key={idx} style={styles.ticketBallsRow}>
                     <Text style={styles.ticketRowLabel}>{item.id || String.fromCharCode(65 + idx)}</Text>
-                    {displayNumbers.map((n: string, i: number) => (
-                      <View key={i} style={[styles.ticketBall, isWinning && styles.ticketBallWinning]}>
-                        <Text style={styles.ticketBallText}>{n}</Text>
+                    {displayNumbers.map((n: string, i: number) => {
+                      const shouldSplit = isMax3dGame && (isSplitPlayType || displayNumbers.length === 6 || displayNumbers.length === 2);
+                      const showDivider = shouldSplit && ((displayNumbers.length === 6 && i === 3) || (displayNumbers.length === 2 && i === 1));
+                      return (
+                        <React.Fragment key={i}>
+                          {showDivider && (
+                            <View style={[styles.ticketBallDivider, isWinning && { backgroundColor: '#FDA4AF' }]} />
+                          )}
+                          <View style={[styles.ticketBall, isWinning && styles.ticketBallWinning]}>
+                            <Text style={styles.ticketBallText}>{n}</Text>
+                          </View>
+                        </React.Fragment>
+                      );
+                    })}
+                    {item.specialNumbers && item.specialNumbers.map((sNum: string, sIdx: number) => (
+                      <View key={`sp-${sIdx}`} style={[styles.ticketBall, styles.ticketBallSpecial]}>
+                        <Text style={styles.ticketBallText}>{sNum}</Text>
                       </View>
                     ))}
                     {hasMoreNumbers && (
                       <TouchableOpacity
                         style={styles.moreBallBtn}
-                        onPress={() => navigation.navigate('HistoryDetail', { ticket })}
+                        onPress={() => navigation.navigate('HistoryDetail', { ticket, orderId: ticket.orderId || ticket._id })}
                       >
                         <Text style={styles.moreBallText}>+{item.numbers.length - 10} Xem thêm</Text>
                       </TouchableOpacity>
@@ -145,15 +168,29 @@ export default function HistoryTicketCard({ ticket, index, prevTicket }: History
               {(ticket.numbers && ticket.numbers.length > 10
                 ? ticket.numbers.slice(0, 10)
                 : ticket.numbers || []
-              ).map((n: string, i: number) => (
-                <View key={i} style={[styles.ticketBall, isWinning && styles.ticketBallWinning]}>
-                  <Text style={styles.ticketBallText}>{n}</Text>
+              ).map((n: string, i: number, arr: string[]) => {
+                const shouldSplit = isMax3dGame && (isSplitPlayType || arr.length === 6 || arr.length === 2);
+                const showDivider = shouldSplit && ((arr.length === 6 && i === 3) || (arr.length === 2 && i === 1));
+                return (
+                  <React.Fragment key={i}>
+                    {showDivider && (
+                      <View style={[styles.ticketBallDivider, isWinning && { backgroundColor: '#FDA4AF' }]} />
+                    )}
+                    <View style={[styles.ticketBall, isWinning && styles.ticketBallWinning]}>
+                      <Text style={styles.ticketBallText}>{n}</Text>
+                    </View>
+                  </React.Fragment>
+                );
+              })}
+              {ticket.specialNumbers && ticket.specialNumbers.map((sNum: string, sIdx: number) => (
+                <View key={`sp-${sIdx}`} style={[styles.ticketBall, styles.ticketBallSpecial]}>
+                  <Text style={styles.ticketBallText}>{sNum}</Text>
                 </View>
               ))}
               {ticket.numbers && ticket.numbers.length > 10 && (
                 <TouchableOpacity
                   style={styles.moreBallBtn}
-                  onPress={() => navigation.navigate('HistoryDetail', { ticket })}
+                  onPress={() => navigation.navigate('HistoryDetail', { ticket, orderId: ticket.orderId || ticket._id })}
                 >
                   <Text style={styles.moreBallText}>+{ticket.numbers.length - 10} Xem thêm</Text>
                 </TouchableOpacity>
@@ -162,14 +199,43 @@ export default function HistoryTicketCard({ ticket, index, prevTicket }: History
           )}
 
           {(() => {
-            const rawCode = ticket.drawCode || ticket.draw?.drawCode || (ticket.drawId && ticket.drawId !== ticket.drawDate && !ticket.drawId.match(/^[0-9a-f]{24}$/i) ? ticket.drawId : '');
-            const drawCodeStr = rawCode ? (String(rawCode).startsWith('#') ? rawCode : `#${rawCode}`) : '';
+            const pureDate = typeof ticket.drawDate === 'string'
+              ? ticket.drawDate.replace(/^Kỳ\s*#*\d+\s*[-–]\s*/i, '').replace(/\s*\(#*\d+\)/g, '').trim()
+              : '';
+
+            const rawCode =
+              ticket.drawCode ||
+              ticket.draw?.drawCode ||
+              (ticket.drawId && ticket.drawId !== ticket.drawDate && !ticket.drawId.match(/^[0-9a-f]{24}$/i) && !ticket.drawId.includes('/') ? ticket.drawId : '') ||
+              (typeof ticket.drawDate === 'string' ? ticket.drawDate.match(/#(\d+)/)?.[0] : '');
+
+            let cleanCodeNum = rawCode ? String(rawCode).replace(/^#+/, '').trim() : '';
+
+            // Bảo vệ: Nếu cleanCodeNum trùng với ngày của pureDate (ví dụ ngày 20 bị bắt thành kỳ #20)
+            const gType = (ticket.gameType || '').toLowerCase();
+            const isLodeOrXSKT = ['xoso_3mien', 'lode', 'mb', 'mt', 'mn'].includes(gType) || gType.startsWith('kienthiet');
+            const dayOfDate = pureDate.split(/[\/\-\s]/)[0];
+            if (cleanCodeNum && cleanCodeNum === dayOfDate && (isLodeOrXSKT || !String(rawCode).includes('#'))) {
+              cleanCodeNum = '';
+            }
+
+            const drawCodeStr = cleanCodeNum ? `#${cleanCodeNum}` : '';
+
+            let displayStr = '';
+            if (pureDate && drawCodeStr) {
+              displayStr = `${pureDate} (${drawCodeStr})`;
+            } else if (pureDate) {
+              displayStr = pureDate;
+            } else if (drawCodeStr) {
+              displayStr = drawCodeStr;
+            } else {
+              displayStr = (!ticket.drawId || ticket.drawId.match(/^[0-9a-f]{24}$/i)) ? 'Đang cập nhật' : ticket.drawId;
+            }
+            displayStr = displayStr.replace(/#+/g, '#');
+
             return (
               <Text style={styles.ticketKy}>
-                Kỳ QSMT:{' '}
-                {ticket.drawDate
-                  ? (drawCodeStr ? `${ticket.drawDate} (${drawCodeStr})` : ticket.drawDate)
-                  : (drawCodeStr || ticket.drawId || 'Đang cập nhật')}
+                Kỳ QSMT: {displayStr}
               </Text>
             );
           })()}

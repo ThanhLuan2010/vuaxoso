@@ -45,30 +45,58 @@ export default function NotificationsScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const groupNotifications = (list: any[]) => {
-    const groups: Record<string, NotificationItem[]> = {};
+    const groups: Record<string, { dateTimestamp: number; items: (NotificationItem & { createdAtMs: number })[] }> = {};
+    const seenIds = new Set<string>();
 
     list.forEach((n: any) => {
+      const id = String(n._id || n.id || '');
+      if (id && seenIds.has(id)) return;
+      if (id) seenIds.add(id);
+
       const dateObj = new Date(n.createdAt);
+      const createdAtMs = dateObj.getTime();
       const dateStr = `${String(dateObj.getDate()).padStart(2, '0')}/${String(dateObj.getMonth() + 1).padStart(2, '0')}/${dateObj.getFullYear()}`;
       const timeStr = `${String(dateObj.getHours()).padStart(2, '0')}:${String(dateObj.getMinutes()).padStart(2, '0')}:${String(dateObj.getSeconds()).padStart(2, '0')}`;
       
-      const rawOrderId = n.orderId || n.data?.orderId || n.order?._id || n.order?.orderId || n.metadata?.orderId || (n.title + ' ' + n.body).match(/ORD_[\w-]+/)?.[0];
+      const fullText = `${n.title || ''} ${n.body || ''}`;
+      const codeMatch = fullText.match(/\(#([a-zA-Z0-9_-]+)\)/)?.[1]
+        || fullText.match(/mã đơn(?: hàng)?\s*#?([a-zA-Z0-9_-]+)/i)?.[1]
+        || fullText.match(/đơn(?: hàng)?\s*#?([a-zA-Z0-9_-]+)/i)?.[1]
+        || fullText.match(/ORD_[\w-]+/)?.[0]
+        || fullText.match(/#([a-zA-Z0-9_-]+)/)?.[1];
 
-      const item: NotificationItem = {
-        id: n._id || n.id,
+      const rawOrderId = n.orderId || n.data?.orderId || n.order?._id || n.order?.orderId || n.metadata?.orderId || codeMatch;
+
+      const item: NotificationItem & { createdAtMs: number } = {
+        id: id || `${createdAtMs}_${Math.random()}`,
         title: n.title,
         body: n.body,
         time: timeStr,
         type: n.type,
         orderId: rawOrderId,
         isRead: n.isRead,
+        createdAtMs,
       };
 
-      if (!groups[dateStr]) groups[dateStr] = [];
-      groups[dateStr].push(item);
+      if (!groups[dateStr]) {
+        // Compute start of day timestamp for clean date group ordering
+        const startOfDay = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()).getTime();
+        groups[dateStr] = { dateTimestamp: startOfDay, items: [] };
+      }
+      groups[dateStr].items.push(item);
     });
 
-    return Object.keys(groups).map((k) => ({ title: k, data: groups[k] }));
+    // Sắp xếp các ngày từ mới nhất đến cũ nhất
+    const sortedDateKeys = Object.keys(groups).sort((a, b) => groups[b].dateTimestamp - groups[a].dateTimestamp);
+
+    return sortedDateKeys.map((k) => {
+      // Trong từng ngày, sắp xếp thông báo từ mới nhất đến cũ nhất
+      const sortedItems = [...groups[k].items].sort((a, b) => b.createdAtMs - a.createdAtMs);
+      return {
+        title: k,
+        data: sortedItems.map(({ createdAtMs, ...rest }) => rest)
+      };
+    });
   };
 
   const {
@@ -91,13 +119,15 @@ export default function NotificationsScreen() {
       setNotificationData(groupNotifications(notifications));
     } else if (notifications.length > 0) {
       setAllNotifications((prev) => {
-        const combined = [...prev, ...notifications];
+        const existingIds = new Set(prev.map((p: any) => String(p._id || p.id)));
+        const newItems = notifications.filter((n: any) => !existingIds.has(String(n._id || n.id)));
+        const combined = [...prev, ...newItems];
         setNotificationData(groupNotifications(combined));
         return combined;
       });
     }
     setHasMore(notifications.length === 10);
-  }, [rawNotifsData, page]);
+  }, [rawNotifsData]);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -121,13 +151,21 @@ export default function NotificationsScreen() {
 
 
   const handleNotificationPress = (item: NotificationItem) => {
-    const targetOrderId = item.orderId || (item.title + ' ' + item.body).match(/ORD_[\w-]+/)?.[0];
+    const fullText = `${item.title || ''} ${item.body || ''}`;
+    const codeMatch = fullText.match(/\(#([a-zA-Z0-9_-]+)\)/)?.[1]
+      || fullText.match(/mã đơn(?: hàng)?\s*#?([a-zA-Z0-9_-]+)/i)?.[1]
+      || fullText.match(/đơn(?: hàng)?\s*#?([a-zA-Z0-9_-]+)/i)?.[1]
+      || fullText.match(/ORD_[\w-]+/)?.[0]
+      || fullText.match(/#([a-zA-Z0-9_-]+)/)?.[1];
+
+    const rawTargetId = item.orderId || codeMatch;
+    const targetOrderId = rawTargetId ? String(rawTargetId).replace(/^#/, '').trim() : '';
     if (targetOrderId) {
       navigation.navigate('HistoryDetail', { orderId: targetOrderId });
       return;
     }
 
-    if (item.type === 'win' || item.type === 'order' || (item.title + ' ' + item.body).toLowerCase().includes('trúng') || (item.title + ' ' + item.body).toLowerCase().includes('vé')) {
+    if (item.type === 'win' || item.type === 'order' || fullText.toLowerCase().includes('trúng') || fullText.toLowerCase().includes('vé')) {
       navigation.navigate('MainTabs', {
         screen: 'History',
         params: { initialTab: 'Hoàn thành' }

@@ -178,8 +178,9 @@ export default function GameLayoutBScreen({ route, navigation }: any) {
       const curDraw = (drawCycles && drawCycles.length > 0)
         ? (drawCycles.find((d: any) => (payload.drawIds || selectedDraws)?.includes(d.id)) || drawCycles[0])
         : null;
+      const cleanDrawCode = curDraw?.drawCode ? String(curDraw.drawCode).replace(/^#+/, '').trim() : '';
       const drawDateStr = curDraw 
-        ? `${curDraw.drawCode ? `Kỳ #${curDraw.drawCode} - ` : ''}${curDraw.dateStr || curDraw.date || ''}` 
+        ? (curDraw.dateStr || curDraw.date || (cleanDrawCode ? `Kỳ #${cleanDrawCode}` : ''))
         : (payload.drawDate || undefined);
 
       addToCart({
@@ -192,6 +193,8 @@ export default function GameLayoutBScreen({ route, navigation }: any) {
         unitAmount: payload.unitAmount || payload.boards[0]?.unitAmount,
         multiplier: payload.multiplier || payload.boards[0]?.multiplier,
         quantity: payload.drawIds ? payload.drawIds.length : 1,
+        drawId: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawId,
+        drawCode: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawCode,
         drawDate: payload.drawDate || drawDateStr,
         provinceName: payload.provinceName || route.params?.provinceName,
         boards: payload.boards,
@@ -203,12 +206,15 @@ export default function GameLayoutBScreen({ route, navigation }: any) {
       const curDraw = (drawCycles && drawCycles.length > 0)
         ? (drawCycles.find((d: any) => (payload.drawIds || selectedDraws)?.includes(d.id)) || drawCycles[0])
         : null;
+      const cleanDrawCode = curDraw?.drawCode ? String(curDraw.drawCode).replace(/^#+/, '').trim() : '';
       const drawDateStr = curDraw 
-        ? `${curDraw.drawCode ? `Kỳ #${curDraw.drawCode} - ` : ''}${curDraw.dateStr || curDraw.date || ''}` 
+        ? (curDraw.dateStr || curDraw.date || (cleanDrawCode ? `Kỳ #${cleanDrawCode}` : ''))
         : (payload.drawDate || undefined);
 
       navigation.navigate('GamePayment', {
         ...payload,
+        drawId: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawId,
+        drawCode: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawCode,
         drawDate: payload.drawDate || drawDateStr,
         provinceName: payload.provinceName || route.params?.provinceName,
       });

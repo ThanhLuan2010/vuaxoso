@@ -25,7 +25,8 @@ function App(): React.JSX.Element {
       const body = remoteMessage?.notification?.body || data.body || '';
       const content = `${title} ${body}`;
 
-      const orderId = data.orderId || data.id || content.match(/ORD_[\w-]+/)?.[0];
+      const rawOrderId = data.orderId || data.id || content.match(/ORD_[\w-]+/)?.[0] || content.match(/#[a-z0-9_-]+/i)?.[0];
+      const orderId = rawOrderId ? rawOrderId.replace(/^#/, '').trim() : '';
       if (orderId) {
         navigate('HistoryDetail', { orderId });
         return;

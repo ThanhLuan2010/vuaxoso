@@ -273,6 +273,20 @@ export const styles = StyleSheet.create({
   ticketBallWinning: {
     backgroundColor: '#E11D48',
   },
+  ticketBallSpecial: {
+    backgroundColor: '#DC2626',
+    borderWidth: 2,
+    borderColor: '#FFD700',
+    paddingHorizontal: 2,
+  },
+  ticketBallDivider: {
+    width: 1.5,
+    height: 18,
+    backgroundColor: '#CBD5E1',
+    borderRadius: 1,
+    marginHorizontal: 2,
+    alignSelf: 'center',
+  },
   playTypeContainer: {
     flexDirection: 'row',
     alignItems: 'center',

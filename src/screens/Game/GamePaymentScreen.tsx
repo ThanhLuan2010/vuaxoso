@@ -72,6 +72,7 @@ export default function GamePaymentScreen({ route, navigation }: any) {
       const itemsPayload = boards.map((board: any) => ({
         id: board.id,
         numbers: board.isTC ? ['TC'] : (Array.isArray(board.numbers) ? board.numbers : [board.numbers]),
+        specialNumbers: Array.isArray(board.specialNumbers) ? board.specialNumbers : (board.specialNumbers ? [board.specialNumbers] : undefined),
         cost: board.cost || 10000,
         baseCost: board.baseCost || board.unitAmount || board.multiplier || 10000,
         unitAmount: board.unitAmount || board.multiplier || 10000,
@@ -199,25 +200,34 @@ export default function GamePaymentScreen({ route, navigation }: any) {
             {/* Show board numbers breakdown */}
             <View style={styles.boardsBreakdown}>
               {isCartCheckout ? (
-                cart.map((item: any, idx: number) => (
-                  <View key={item.id || idx} style={[styles.boardDetailRow, { flexDirection: 'column', alignItems: 'flex-start', borderBottomWidth: idx < cart.length - 1 ? 1 : 0, borderBottomColor: '#F0F0F0', paddingBottom: 8, marginBottom: 8 }]}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%' }}>
-                      <Text style={[styles.boardDetailId, { fontWeight: '700', color: '#0F2942' }]}>
-                        #{idx + 1}. {item.gameName}
+                <>
+                  {cart.slice(0, 8).map((item: any, idx: number) => (
+                    <View key={item.id || idx} style={[styles.boardDetailRow, { flexDirection: 'column', alignItems: 'flex-start', borderBottomWidth: idx < Math.min(cart.length, 8) - 1 ? 1 : 0, borderBottomColor: '#F0F0F0', paddingBottom: 8, marginBottom: 8 }]}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%' }}>
+                        <Text style={[styles.boardDetailId, { fontWeight: '700', color: '#0F2942' }]}>
+                          #{idx + 1}. {item.gameName}
+                        </Text>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.primary }}>
+                          {(item.cost * (item.quantity || 1)).toLocaleString('vi-VN')}đ
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: 12, color: '#666', marginTop: 2 }}>
+                        Loại: {item.playType || item.subCategory || item.category || 'Cơ bản'} {item.provinceName ? `• ${item.provinceName}` : ''}
                       </Text>
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.primary }}>
-                        {(item.cost * (item.quantity || 1)).toLocaleString('vi-VN')}đ
+                      <Text style={[styles.boardDetailNumbers, { marginTop: 4 }]}>
+                        {Array.isArray(item.numbers) ? item.numbers.slice(0, 10).join(', ') : item.numbers}
+                        {Array.isArray(item.numbers) && item.numbers.length > 10 ? ` (+${item.numbers.length - 10} số khác)` : ''}
                       </Text>
                     </View>
-                    <Text style={{ fontSize: 12, color: '#666', marginTop: 2 }}>
-                      Loại: {item.playType || item.subCategory || item.category || 'Cơ bản'} {item.provinceName ? `• ${item.provinceName}` : ''}
-                    </Text>
-                    <Text style={[styles.boardDetailNumbers, { marginTop: 4 }]}>
-                      {Array.isArray(item.numbers) ? item.numbers.slice(0, 10).join(', ') : item.numbers}
-                      {Array.isArray(item.numbers) && item.numbers.length > 10 ? ` (+${item.numbers.length - 10} số khác)` : ''}
-                    </Text>
-                  </View>
-                ))
+                  ))}
+                  {cart.length > 8 && (
+                    <View style={{ paddingVertical: 6, alignItems: 'center' }}>
+                      <Text style={{ color: '#0084FA', fontWeight: 'bold', fontSize: 13, fontStyle: 'italic' }}>
+                        + {cart.length - 8} vé khác trong giỏ hàng
+                      </Text>
+                    </View>
+                  )}
+                </>
               ) : (
                 <>
                   {boards.slice(0, 10).map((board: any, idx: number) => (
@@ -245,7 +255,7 @@ export default function GamePaymentScreen({ route, navigation }: any) {
                             ? `${board.numbers.join(' ')} | ${board.specialNumbers ? board.specialNumbers.join(' ') : ''}`
                             : ((gameId === 'loto_235' && playType?.includes('Bao 2 số')) || (gameId === 'dientoan_636' && playType?.includes('Bao')))
                               ? `Danh sách bộ số: ${board.numbers.join(', ')}`
-                              : (gameId === 'max_3d' && board.numbers.length === 6)
+                              : ((gameId === 'max_3d' || gameId === 'max_3d_pro') && board.numbers.length === 6)
                                 ? `${board.numbers.slice(0, 3).join(' ')} | ${board.numbers.slice(3, 6).join(' ')}`
                                 : (Array.isArray(board.numbers) ? board.numbers.join(', ') : board.numbers)}
                         </Text>
@@ -327,7 +337,7 @@ export default function GamePaymentScreen({ route, navigation }: any) {
                         ? `${board.numbers.join(' ')} | ${board.specialNumbers ? board.specialNumbers.join(' ') : ''}`
                         : ((gameId === 'loto_235' && playType.includes('Bao 2 số')) || (gameId === 'dientoan_636' && playType.includes('Bao')))
                           ? `Danh sách bộ số: ${board.numbers.join(', ')}`
-                          : (gameId === 'max_3d' && board.numbers.length === 6)
+                          : ((gameId === 'max_3d' || gameId === 'max_3d_pro') && board.numbers.length === 6)
                             ? `${board.numbers.slice(0, 3).join(' ')} | ${board.numbers.slice(3, 6).join(' ')}`
                             : board.numbers.join(' ')}
                   </Text>

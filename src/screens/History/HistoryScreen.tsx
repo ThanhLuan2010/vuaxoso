@@ -24,8 +24,8 @@ const TAB_STATUS_MAP: Record<string, string> = {
 };
 
 const FILTER_MAP: Record<string, string[]> = {
-  Vietlott: ['keno', 'bao_keno', 'power_655', 'mega_645', 'max_3d', 'max_3d_pro', 'max_4d', 'lotto_535', 'lotto_570'],
-  'Điện toán': ['loto_235', 'loto_cap', 'dientoan_636', 'bao_loto_2', 'than_tai_4', 'bao_636', 'truot_loto'],
+  Vietlott: ['keno', 'bao_keno', 'clln_keno', 'bingo18', 'bingo_18', 'power_655', 'mega_645', 'max_3d', 'max_3d_pro', 'max_4d', 'lotto_535', 'lotto_570'],
+  'Điện toán': ['loto_235', 'loto_cap', 'dientoan_636', 'dientoan_123', 'dientoan123', 'bao_loto_2', 'than_tai_4', 'bao_636', 'truot_loto'],
   'Kiến Thiết': ['kienthiet', 'kienthiet_MB', 'kienthiet_MN', 'kienthiet_MT'],
   'Lô Đề': ['xoso_3mien', 'lode', 'MB', 'MT', 'MN', 'mb', 'mt', 'mn', 'lode_3mien'],
 };
@@ -45,62 +45,9 @@ const isOrderSettled = (order: any): boolean => {
     return true;
   }
 
-  // 4. Kỳ quay đính kèm đã hoàn thành
-  if (order.draw?.status === 'completed' || (Array.isArray(order.draw?.winningNumbers) && order.draw.winningNumbers.length > 0)) {
+  // 4. Kỳ quay đính kèm đã hoàn thành và có kết quả
+  if (order.draw?.status === 'completed' && Array.isArray(order.draw?.winningNumbers) && order.draw.winningNumbers.length > 0) {
     return true;
-  }
-
-  const now = Date.now();
-
-  // 5. Kiểm tra thời gian đóng kỳ quay nếu có
-  if (order.draw?.closeTime && new Date(order.draw.closeTime).getTime() <= now) {
-    return true;
-  }
-
-  // 6. Kiểm tra theo ngày quay thưởng drawDate
-  if (order.drawDate) {
-    const cleanDateStr = String(order.drawDate).replace(/^Kỳ\s*#*\d+\s*[-–]\s*/i, '').trim();
-    const dateMatch = cleanDateStr.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
-    if (dateMatch) {
-      const day = parseInt(dateMatch[1], 10);
-      const month = parseInt(dateMatch[2], 10);
-      const year = parseInt(dateMatch[3], 10);
-
-      let closeHour = 18;
-      let closeMinute = 30;
-      const gType = (order.gameType || '').toLowerCase();
-      const pName = (order.provinceName || '').toLowerCase();
-
-      // Giờ xổ đài Miền Nam: 16:15
-      if (
-        ['mn', 'lode_mn'].includes(gType) ||
-        pName.includes('vĩnh long') || pName.includes('bình dương') || pName.includes('trà vinh') ||
-        pName.includes('tp.hcm') || pName.includes('hồ chí minh') || pName.includes('tiền giang') ||
-        pName.includes('kiên giang') || pName.includes('đà lạt') || pName.includes('đồng tháp') ||
-        pName.includes('cà mau') || pName.includes('bến tre') || pName.includes('vũng tàu') ||
-        pName.includes('bạc liêu') || pName.includes('đồng nai') || pName.includes('cần thơ') ||
-        pName.includes('sóc trăng') || pName.includes('tây ninh') || pName.includes('an giang') ||
-        pName.includes('bình thuận') || pName.includes('long an') || pName.includes('hậu giang') ||
-        pName.includes('bình phước')
-      ) {
-        closeHour = 16;
-        closeMinute = 15;
-      } else if (['mt', 'lode_mt'].includes(gType)) {
-        // Giờ xổ đài Miền Trung: 17:15
-        closeHour = 17;
-        closeMinute = 15;
-      } else if (['mb', 'lode_mb'].includes(gType)) {
-        // Giờ xổ đài Miền Bắc: 18:15
-        closeHour = 18;
-        closeMinute = 15;
-      }
-
-      // Giờ xổ theo múi giờ Việt Nam (UTC+7)
-      const drawCutoff = new Date(Date.UTC(year, month - 1, day, closeHour - 7, closeMinute, 0)).getTime();
-      if (now >= drawCutoff) {
-        return true;
-      }
-    }
   }
 
   return false;
@@ -115,8 +62,8 @@ export default function HistoryScreen({ route }: any) {
   const [page, setPage] = useState(1);
   const [accumulatedOrders, setAccumulatedOrders] = useState<any[]>([]);
 
-  // Khi ở tab 'Vé huỷ', lọc riêng cancelled; còn lại lấy toàn bộ đơn để phân loại chuẩn xác theo thời gian & kết quả
-  const statusParam = activeTab === 'Vé huỷ' ? 'cancelled' : undefined;
+  // Lọc theo trạng thái backend tương ứng từng tab
+  const statusParam = activeTab === 'Vé huỷ' ? 'cancelled' : (activeTab === 'Chờ in' ? 'pending' : (activeTab === 'Hoàn thành' ? 'completed' : undefined));
   const gameType = activeFilter !== 'Tất cả' ? FILTER_MAP[activeFilter]?.join(',') : undefined;
 
   // React Query cached query

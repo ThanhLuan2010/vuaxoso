@@ -36,7 +36,8 @@ export function useOrderDetailQuery(orderId: string, enabled: boolean = true) {
     queryKey: ORDER_QUERY_KEYS.orderDetail(orderId),
     queryFn: async () => {
       if (!orderId) return null;
-      const { data } = await api.get(`/orders/${orderId}`);
+      const cleanId = encodeURIComponent(String(orderId).replace(/^#/, '').trim());
+      const { data } = await api.get(`/orders/${cleanId}`);
       return data;
     },
     enabled: enabled && !!orderId,

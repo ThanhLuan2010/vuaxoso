@@ -52,8 +52,9 @@ export default function KenoGameLayout({ route, navigation }: any) {
       const curDraw = (drawCycles && drawCycles.length > 0)
         ? (drawCycles.find((d: any) => (payload.drawIds || selectedDraws)?.includes(d.id)) || drawCycles[0])
         : null;
+      const cleanDrawCode = curDraw?.drawCode ? String(curDraw.drawCode).replace(/^#+/, '').trim() : '';
       const drawDateStr = curDraw 
-        ? `${curDraw.drawCode ? `Kỳ #${curDraw.drawCode} - ` : ''}${curDraw.dateStr || curDraw.date || ''}` 
+        ? (curDraw.dateStr || curDraw.date || (cleanDrawCode ? `Kỳ #${cleanDrawCode}` : ''))
         : (payload.drawDate || undefined);
 
       addToCart({
@@ -64,6 +65,8 @@ export default function KenoGameLayout({ route, navigation }: any) {
         cost: totalCost,
         baseCost: payload.boards[0]?.cost || 10000,
         quantity: payload.drawIds ? payload.drawIds.length : 1,
+        drawId: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawId,
+        drawCode: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawCode,
         drawDate: payload.drawDate || drawDateStr,
         provinceName: payload.provinceName || route.params?.provinceName,
         boards: payload.boards, // Quan trọng: lưu lại danh sách boards gốc để checkout bóc tách lại
@@ -75,12 +78,15 @@ export default function KenoGameLayout({ route, navigation }: any) {
       const curDraw = (drawCycles && drawCycles.length > 0)
         ? (drawCycles.find((d: any) => (payload.drawIds || selectedDraws)?.includes(d.id)) || drawCycles[0])
         : null;
+      const cleanDrawCode = curDraw?.drawCode ? String(curDraw.drawCode).replace(/^#+/, '').trim() : '';
       const drawDateStr = curDraw 
-        ? `${curDraw.drawCode ? `Kỳ #${curDraw.drawCode} - ` : ''}${curDraw.dateStr || curDraw.date || ''}` 
+        ? (curDraw.dateStr || curDraw.date || (cleanDrawCode ? `Kỳ #${cleanDrawCode}` : ''))
         : (payload.drawDate || undefined);
 
       navigation.navigate('GamePayment', {
         ...payload,
+        drawId: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawId,
+        drawCode: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawCode,
         drawDate: payload.drawDate || drawDateStr,
         provinceName: payload.provinceName || route.params?.provinceName,
       });
@@ -111,9 +117,21 @@ export default function KenoGameLayout({ route, navigation }: any) {
   const [baoType, setBaoType] = useState<number>(3); // Default Bao 3
   const [baoBac, setBaoBac] = useState<number>(2); // Default Bậc 2
   const [baoNumbers, setBaoNumbers] = useState<string[]>([]);
+  const [baoMultiplier, setBaoMultiplier] = useState<number>(10000); // 10k, 20k, 30k, 40k, 50k
   const [isAllCombosModalVisible, setIsAllCombosModalVisible] = useState(false);
   const [isBaoTypePickerVisible, setIsBaoTypePickerVisible] = useState(false);
   const [isBaoBacPickerVisible, setIsBaoBacPickerVisible] = useState(false);
+
+  // Xoá chọn nhanh cho các chế độ
+  const clearAllKenoBoards = () => {
+    setKenoBoards(prev => prev.map(b => ({ ...b, numbers: [] })));
+  };
+  const clearBaoNumbers = () => {
+    setBaoNumbers([]);
+  };
+  const clearAllClLnBoards = () => {
+    setClLnBoards(prev => prev.map(b => ({ ...b, selection: null })));
+  };
 
   // CL - LN State
   const [clLnBoards, setClLnBoards] = useState<Array<{ id: string; type: 'ln' | 'cl'; selection: string | null }>>([
@@ -402,7 +420,7 @@ export default function KenoGameLayout({ route, navigation }: any) {
 
     const numCombos = getCombinationsCount(baoType, baoBac);
     const drawCount = selectedDraws.length || 1;
-    const cost = numCombos * 10000 * drawCount;
+    const cost = numCombos * baoMultiplier * drawCount;
 
     processCheckout({
       gameId: 'bao_keno',
@@ -414,7 +432,9 @@ export default function KenoGameLayout({ route, navigation }: any) {
           id: 'A',
           isTC: false,
           numbers: baoNumbers,
-          cost: cost / drawCount
+          cost: cost / drawCount,
+          multiplier: baoMultiplier,
+          unitAmount: baoMultiplier,
         }
       ],
       totalCost: cost
@@ -683,12 +703,21 @@ export default function KenoGameLayout({ route, navigation }: any) {
 
                     {/* Refresh Auto-select & Price */}
                     <View style={styles.boardControls}>
-                      <TouchableOpacity
-                        style={styles.refreshBtn}
-                        onPress={() => autoSelectBoard(board.id, kenoBac)}
-                      >
-                        <RefreshCw size={14} color="#FFFFFF" />
-                      </TouchableOpacity>
+                      {board.numbers && board.numbers.length > 0 ? (
+                        <TouchableOpacity
+                          style={styles.trashBtn}
+                          onPress={() => setKenoBoards(prev => prev.map(b => b.id === board.id ? { ...b, numbers: [] } : b))}
+                        >
+                          <Trash2 size={20} color="#8F9BB3" />
+                        </TouchableOpacity>
+                      ) : (
+                        <TouchableOpacity
+                          style={styles.refreshBtn}
+                          onPress={() => autoSelectBoard(board.id, kenoBac)}
+                        >
+                          <RefreshCw size={14} color="#FFFFFF" />
+                        </TouchableOpacity>
+                      )}
                       <TouchableOpacity
                         style={styles.pricePill}
                         onPress={() => {
@@ -714,7 +743,10 @@ export default function KenoGameLayout({ route, navigation }: any) {
                   <Text style={styles.pillActionBtnText}>Chọn nhanh</Text>
                 </TouchableOpacity>
 
-
+                <TouchableOpacity style={styles.pillActionBtn} onPress={clearAllKenoBoards}>
+                  <Trash2 size={14} color="#FF3B30" />
+                  <Text style={[styles.pillActionBtnText, { color: '#FF3B30' }]}>Xóa chọn</Text>
+                </TouchableOpacity>
 
                 <TouchableOpacity style={styles.pillActionBtn} onPress={handleAddKenoBoard}>
                   <Plus size={14} color="#FF6F00" />
@@ -826,15 +858,30 @@ export default function KenoGameLayout({ route, navigation }: any) {
 
                 {/* Trash & Price Controls */}
                 <View style={styles.boardControls}>
+                  {baoNumbers && baoNumbers.length > 0 ? (
+                    <TouchableOpacity
+                      style={styles.trashBtn}
+                      onPress={() => setBaoNumbers([])}
+                    >
+                      <Trash2 size={20} color="#8F9BB3" />
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity
+                      style={styles.refreshBtn}
+                      onPress={autoSelectBaoNumbers}
+                    >
+                      <RefreshCw size={14} color="#FFFFFF" />
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity
-                    style={styles.trashBtn}
-                    onPress={() => setBaoNumbers([])}
+                    style={styles.pricePill}
+                    onPress={() => {
+                      setActiveKenoBoardId('BAO');
+                      setIsLotoMultiplierModalVisible(true);
+                    }}
                   >
-                    <Trash2 size={18} color="#0084FA" />
+                    <Text style={styles.pricePillText}>{((baoMultiplier / 1000)).toString()}K ▼</Text>
                   </TouchableOpacity>
-                  <View style={styles.pricePill}>
-                    <Text style={styles.pricePillText}>10K</Text>
-                  </View>
                 </View>
               </View>
 
@@ -844,18 +891,26 @@ export default function KenoGameLayout({ route, navigation }: any) {
             <View style={[styles.footerContainer, { paddingBottom: 12 + insets.bottom }]}>
               <View style={styles.footerButtons}>
                 <TouchableOpacity
-                  style={styles.singlePillActionBtn}
+                  style={styles.pillActionBtn}
                   onPress={autoSelectBaoNumbers}
                 >
                   <RefreshCw size={14} color="#007AFF" />
                   <Text style={styles.pillActionBtnText}>Chọn nhanh</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.pillActionBtn}
+                  onPress={clearBaoNumbers}
+                >
+                  <Trash2 size={14} color="#FF3B30" />
+                  <Text style={[styles.pillActionBtnText, { color: '#FF3B30' }]}>Xóa chọn</Text>
                 </TouchableOpacity>
               </View>
 
               <View style={styles.totalRow}>
                 <Text style={styles.totalLabel}>Tạm tính:</Text>
                 <Text style={styles.totalValue}>
-                  {((baoNumbers.length === baoType ? getCombinationsCount(baoType, baoBac) : 0) * 10000 * (selectedDraws.length || 1)).toLocaleString('vi-VN')} VNĐ
+                  {((baoNumbers.length === baoType ? getCombinationsCount(baoType, baoBac) : 0) * baoMultiplier * (selectedDraws.length || 1)).toLocaleString('vi-VN')} VNĐ
                 </Text>
               </View>
 
@@ -1013,12 +1068,21 @@ export default function KenoGameLayout({ route, navigation }: any) {
 
                     {/* Refresh & Price Controls */}
                     <View style={styles.boardControls}>
-                      <TouchableOpacity
-                        style={styles.refreshBtn}
-                        onPress={() => autoSelectClLnBoard(board.id)}
-                      >
-                        <RefreshCw size={14} color="#FFFFFF" />
-                      </TouchableOpacity>
+                      {board.selection !== null ? (
+                        <TouchableOpacity
+                          style={styles.trashBtn}
+                          onPress={() => setClLnBoards(prev => prev.map(b => b.id === board.id ? { ...b, selection: null } : b))}
+                        >
+                          <Trash2 size={20} color="#8F9BB3" />
+                        </TouchableOpacity>
+                      ) : (
+                        <TouchableOpacity
+                          style={styles.refreshBtn}
+                          onPress={() => autoSelectClLnBoard(board.id)}
+                        >
+                          <RefreshCw size={14} color="#FFFFFF" />
+                        </TouchableOpacity>
+                      )}
                       <View style={styles.pricePill}>
                         <Text style={styles.pricePillText}>10K</Text>
                       </View>
@@ -1176,6 +1240,14 @@ export default function KenoGameLayout({ route, navigation }: any) {
                 >
                   <RefreshCw size={14} color="#0084FA" />
                   <Text style={[styles.pillActionBtnText, { color: '#0084FA' }]}>Chọn nhanh</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.pillActionBtn}
+                  onPress={clearAllClLnBoards}
+                >
+                  <Trash2 size={14} color="#FF3B30" />
+                  <Text style={[styles.pillActionBtnText, { color: '#FF3B30' }]}>Xóa chọn</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.pillActionBtn} onPress={addClLnBoard}>
@@ -1440,7 +1512,9 @@ export default function KenoGameLayout({ route, navigation }: any) {
               <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
                 {[10000, 20000, 30000, 40000, 50000].map((val) => {
                   let isSelected = false;
-                  if (activeKenoBoardId !== null) {
+                  if (activeKenoBoardId === 'BAO') {
+                    isSelected = baoMultiplier === val;
+                  } else if (activeKenoBoardId !== null) {
                     const kb = kenoBoards.find((b) => b.id === activeKenoBoardId);
                     isSelected = (kb?.multiplier || 10000) === val;
                   }
@@ -1456,7 +1530,9 @@ export default function KenoGameLayout({ route, navigation }: any) {
                         borderBottomColor: '#F2F4F7'
                       }}
                       onPress={() => {
-                        if (activeKenoBoardId !== null) {
+                        if (activeKenoBoardId === 'BAO') {
+                          setBaoMultiplier(val);
+                        } else if (activeKenoBoardId !== null) {
                           setKenoBoards(kenoBoards.map(b => b.id === activeKenoBoardId ? { ...b, multiplier: val } : b));
                         }
                         setIsLotoMultiplierModalVisible(false);

@@ -62,9 +62,23 @@ export default function CartScreen({ navigation }: any) {
             ) : null}
             {item.drawDate ? (
               <Text style={[styles.provinceName, { color: '#666' }]}>
-                • {item.drawDate}{(() => {
-                  const raw = item.drawCode || (item.drawId && item.drawId !== item.drawDate ? item.drawId : '');
-                  return raw ? ` (${String(raw).startsWith('#') ? raw : '#' + raw})` : '';
+                {(() => {
+                  const pureDate = typeof item.drawDate === 'string'
+                    ? item.drawDate.replace(/^Kỳ\s*#*\d+\s*[-–]\s*/i, '').replace(/\s*\(#*\d+\)/g, '').trim()
+                    : '';
+                  const raw =
+                    item.drawCode ||
+                    (item.drawId && item.drawId !== item.drawDate && !item.drawId.match(/^[0-9a-f]{24}$/i) && !item.drawId.includes('/') ? item.drawId : '') ||
+                    (typeof item.drawDate === 'string' ? item.drawDate.match(/#(\d+)/)?.[0] : '');
+                  let cleanNum = raw ? String(raw).replace(/^#+/, '').trim() : '';
+
+                  const dayOfDate = pureDate.split(/[\/\-\s]/)[0];
+                  if (cleanNum && cleanNum === dayOfDate && !String(raw).includes('#')) {
+                    cleanNum = '';
+                  }
+
+                  const codeStr = cleanNum ? ` (#${cleanNum})` : '';
+                  return `• ${pureDate || item.drawDate}${codeStr}`;
                 })()}
               </Text>
             ) : null}
@@ -76,9 +90,26 @@ export default function CartScreen({ navigation }: any) {
       </View>
 
       <View style={styles.numbersContainer}>
-        {item.numbers.slice(0, 10).map((num, index) => (
-          <View key={index} style={styles.numberBall}>
-            <Text style={styles.numberBallText}>{num}</Text>
+        {item.numbers.slice(0, 10).map((num, index) => {
+          const isMax3dGame = item.gameId?.toLowerCase().includes('max_3d') || (item as any).gameType?.toLowerCase().includes('max_3d') || item.gameName?.toLowerCase().includes('max 3d');
+          const isSplitPlayType = item.playType === 'Max3D+' || item.playType === 'Max3D Pro' || item.playType?.includes('+') || item.playType?.toLowerCase().includes('pro');
+          const shouldSplit = isMax3dGame && (isSplitPlayType || item.numbers.length === 6 || item.numbers.length === 2);
+          const showDivider = shouldSplit && ((item.numbers.length === 6 && index === 3) || (item.numbers.length === 2 && index === 1));
+
+          return (
+            <React.Fragment key={index}>
+              {showDivider && (
+                <View style={{ width: 1.5, height: 24, backgroundColor: '#CBD5E1', borderRadius: 1, marginHorizontal: 2, alignSelf: 'center' }} />
+              )}
+              <View style={styles.numberBall}>
+                <Text style={styles.numberBallText}>{num}</Text>
+              </View>
+            </React.Fragment>
+          );
+        })}
+        {item.specialNumbers && item.specialNumbers.map((sNum, sIdx) => (
+          <View key={`sp-${sIdx}`} style={[styles.numberBall, { backgroundColor: '#DC2626', borderColor: '#FFD700', borderWidth: 2 }]}>
+            <Text style={[styles.numberBallText, { color: '#FFFFFF' }]}>{sNum}</Text>
           </View>
         ))}
         {item.numbers.length > 10 && (
@@ -245,6 +276,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: SPACING.sm,
+    alignItems: 'center',
     marginBottom: SPACING.md,
   },
   numberBall: {
