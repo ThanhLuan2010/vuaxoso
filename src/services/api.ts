@@ -2,15 +2,19 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAppStore } from '../store/useAppStore';
 
-// const API_URL = 'https://api-vuaxoso.vipmarts.com/api';
-const MAIN_API_URL = 'https://api-vuaxoso.vipmarts.com/api';
-export const DOMAIN_URL = 'https://api-vuaxoso.vipmarts.com';
-// Android Emulator requires 10.0.2.2 instead of localhost
 import { Platform } from 'react-native';
 
+// const API_URL = 'https://api-vuaxoso.vipmarts.com/api';
+const MAIN_API_URL = 'https://api-vuaxoso.vipmarts.com/api';
+// Android Emulator requires 10.0.2.2 instead of localhost
+const LOCAL_DOMAIN = Platform.OS === 'android' ? 'http://10.0.2.2:5001' : 'http://localhost:5001';
+const LOCAL_API_URL = `${LOCAL_DOMAIN}/api`;
+// export const DOMAIN_URL = LOCAL_DOMAIN;
+export const DOMAIN_URL = 'https://api-vuaxoso.vipmarts.com';
+
 const api = axios.create({
+  // baseURL: LOCAL_API_URL,
   baseURL: MAIN_API_URL,
-  // baseURL: __DEV__ ? LOCAL_API_URL : MAIN_API_URL,
   headers: {
     'Content-Type': 'application/json',
   },

@@ -1,9 +1,9 @@
 import React from 'react';
-import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Linking } from 'react-native';
 import { useAppStore } from '../store/useAppStore';
 import { useUnreadNotificationsCountQuery } from '../hooks/queries';
 import { COLORS, TYPOGRAPHY, SPACING, BORDER_RADIUS } from '../theme/theme';
-import { Menu, Bell } from 'lucide-react-native';
+import { Menu, Bell, Headset } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -34,11 +34,24 @@ export default function Header() {
           </TouchableOpacity>
         <View style={styles.welcomeContainer}>
           <Text style={styles.welcomeLabel}>Xin chào</Text>
-          <Text style={styles.userName}>{user?.name || 'Guest'}</Text>
+          <Text style={styles.userName} numberOfLines={1} ellipsizeMode="tail">
+            {user?.name || 'Guest'}
+          </Text>
         </View>
       </View>
 
       <View style={styles.rightRow}>
+        {/* Nút CSKH Telegram */}
+        <TouchableOpacity
+          style={styles.cskhBtn}
+          onPress={() => Linking.openURL('https://t.me/mobileappp')}
+          activeOpacity={0.75}
+          accessibilityLabel="Liên hệ CSKH"
+        >
+          <Headset size={14} color="#0084FF" />
+          <Text style={styles.cskhBtnText}>CSKH</Text>
+        </TouchableOpacity>
+
         {/* Nút Nạp/Rút viền đen/xanh */}
         <TouchableOpacity 
           style={styles.walletBtn}
@@ -81,14 +94,18 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F0F2F5',
   },
   leftRow: {
+    flex: 1,
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
+    marginRight: SPACING.sm,
   },
   iconBtn: {
     padding: 4,
   },
   welcomeContainer: {
+    flexShrink: 1,
     justifyContent: 'center',
     marginLeft: 2,
   },
@@ -106,7 +123,24 @@ const styles = StyleSheet.create({
   rightRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.md,
+    gap: SPACING.sm,
+    flexShrink: 0,
+  },
+  cskhBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#EBF5FF',
+    borderWidth: 1.5,
+    borderColor: '#0084FF',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  cskhBtnText: {
+    color: '#0084FF',
+    fontWeight: 'bold',
+    fontSize: 12,
   },
   walletBtn: {
     backgroundColor: '#FFFFFF',

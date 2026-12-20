@@ -54,11 +54,57 @@ export default function HistoryTicketCard({ ticket, index, prevTicket }: History
   }
 
   const isWinning = ticket.isWinner === true || (ticket.prizeAmount != null && Number(ticket.prizeAmount) > 0);
+  const isDt123 =
+    ticket.gameType === 'dientoan_123' ||
+    ticket.gameType === 'dientoan123' ||
+    ticket.playType?.includes('1-2-3') ||
+    ticket.playType?.includes('1*2*3');
   const isMax3dGame = ticket.gameType?.toLowerCase().includes('max_3d') || ticket.gameType === 'max_3d' || ticket.gameType === 'max_3d_pro';
   const isSplitPlayType = ticket.playType === 'Max3D+' || 
     ticket.playType === 'Max3D Pro' || 
     ticket.playType?.includes('+') || 
     ticket.playType?.toLowerCase().includes('pro');
+
+  const renderNumberBalls = (rawNumbers: any[]) => {
+    const nums = rawNumbers || [];
+    if (isDt123) {
+      const clean = nums.map((x: any) => String(x ?? '').trim()).filter(Boolean);
+      const joined = clean.join('').replace(/\D/g, '');
+      const groups: string[] | null =
+        clean.length === 3 && clean[0].length <= 1 && clean[1].length <= 2 && clean[2].length <= 3
+          ? [clean[0].slice(-1), clean[1].padStart(2, '0'), clean[2].padStart(3, '0')]
+          : joined.length === 6
+            ? [joined[0], joined.slice(1, 3), joined.slice(3, 6)]
+            : null;
+      if (groups) {
+        return groups.map((g, gi) => (
+          <React.Fragment key={gi}>
+            {gi > 0 && (
+              <Text style={{ fontSize: 13, fontWeight: 'bold', color: isWinning ? '#E11D48' : '#94A3B8' }}>-</Text>
+            )}
+            <View style={[styles.ticketBall, { paddingHorizontal: 6 }, isWinning && styles.ticketBallWinning]}>
+              <Text style={styles.ticketBallText}>{g}</Text>
+            </View>
+          </React.Fragment>
+        ));
+      }
+    }
+    const displayNumbers = nums.length > 10 ? nums.slice(0, 10) : nums;
+    const shouldSplit = isMax3dGame && (isSplitPlayType || displayNumbers.length === 6 || displayNumbers.length === 2);
+    return displayNumbers.map((n: string, i: number) => {
+      const showDivider = shouldSplit && ((displayNumbers.length === 6 && i === 3) || (displayNumbers.length === 2 && i === 1));
+      return (
+        <React.Fragment key={i}>
+          {showDivider && (
+            <View style={[styles.ticketBallDivider, isWinning && { backgroundColor: '#FDA4AF' }]} />
+          )}
+          <View style={[styles.ticketBall, isWinning && styles.ticketBallWinning]}>
+            <Text style={styles.ticketBallText}>{n}</Text>
+          </View>
+        </React.Fragment>
+      );
+    });
+  };
   const formattedPrice = (ticket.totalCost || 0).toLocaleString('vi-VN') + 'đ';
   const dateObj = new Date(ticket.createdAt || Date.now());
   const timeStr = `${String(dateObj.getHours()).padStart(2, '0')}:${String(dateObj.getMinutes()).padStart(2, '0')}:${String(dateObj.getSeconds()).padStart(2, '0')} - ${String(dateObj.getDate()).padStart(2, '0')}/${String(dateObj.getMonth() + 1).padStart(2, '0')}/${dateObj.getFullYear()}`;
@@ -121,25 +167,11 @@ export default function HistoryTicketCard({ ticket, index, prevTicket }: History
           {ticket.items && ticket.items.length > 0 ? (
             <>
               {ticket.items.slice(0, 3).map((item: any, idx: number) => {
-                const hasMoreNumbers = item.numbers && item.numbers.length > 10;
-                const displayNumbers = hasMoreNumbers ? item.numbers.slice(0, 10) : item.numbers || [];
+                const hasMoreNumbers = !isDt123 && item.numbers && item.numbers.length > 10;
                 return (
                   <View key={idx} style={styles.ticketBallsRow}>
                     <Text style={styles.ticketRowLabel}>{item.id || String.fromCharCode(65 + idx)}</Text>
-                    {displayNumbers.map((n: string, i: number) => {
-                      const shouldSplit = isMax3dGame && (isSplitPlayType || displayNumbers.length === 6 || displayNumbers.length === 2);
-                      const showDivider = shouldSplit && ((displayNumbers.length === 6 && i === 3) || (displayNumbers.length === 2 && i === 1));
-                      return (
-                        <React.Fragment key={i}>
-                          {showDivider && (
-                            <View style={[styles.ticketBallDivider, isWinning && { backgroundColor: '#FDA4AF' }]} />
-                          )}
-                          <View style={[styles.ticketBall, isWinning && styles.ticketBallWinning]}>
-                            <Text style={styles.ticketBallText}>{n}</Text>
-                          </View>
-                        </React.Fragment>
-                      );
-                    })}
+                    {renderNumberBalls(item.numbers || [])}
                     {item.specialNumbers && item.specialNumbers.map((sNum: string, sIdx: number) => (
                       <View key={`sp-${sIdx}`} style={[styles.ticketBall, styles.ticketBallSpecial]}>
                         <Text style={styles.ticketBallText}>{sNum}</Text>
@@ -165,29 +197,13 @@ export default function HistoryTicketCard({ ticket, index, prevTicket }: History
           ) : (
             <View style={styles.ticketBallsRow}>
               <Text style={styles.ticketRowLabel}>A</Text>
-              {(ticket.numbers && ticket.numbers.length > 10
-                ? ticket.numbers.slice(0, 10)
-                : ticket.numbers || []
-              ).map((n: string, i: number, arr: string[]) => {
-                const shouldSplit = isMax3dGame && (isSplitPlayType || arr.length === 6 || arr.length === 2);
-                const showDivider = shouldSplit && ((arr.length === 6 && i === 3) || (arr.length === 2 && i === 1));
-                return (
-                  <React.Fragment key={i}>
-                    {showDivider && (
-                      <View style={[styles.ticketBallDivider, isWinning && { backgroundColor: '#FDA4AF' }]} />
-                    )}
-                    <View style={[styles.ticketBall, isWinning && styles.ticketBallWinning]}>
-                      <Text style={styles.ticketBallText}>{n}</Text>
-                    </View>
-                  </React.Fragment>
-                );
-              })}
+              {renderNumberBalls(ticket.numbers || [])}
               {ticket.specialNumbers && ticket.specialNumbers.map((sNum: string, sIdx: number) => (
                 <View key={`sp-${sIdx}`} style={[styles.ticketBall, styles.ticketBallSpecial]}>
                   <Text style={styles.ticketBallText}>{sNum}</Text>
                 </View>
               ))}
-              {ticket.numbers && ticket.numbers.length > 10 && (
+              {!isDt123 && ticket.numbers && ticket.numbers.length > 10 && (
                 <TouchableOpacity
                   style={styles.moreBallBtn}
                   onPress={() => navigation.navigate('HistoryDetail', { ticket, orderId: ticket.orderId || ticket._id })}

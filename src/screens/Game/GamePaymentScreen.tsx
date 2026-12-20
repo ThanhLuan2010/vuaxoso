@@ -255,9 +255,14 @@ export default function GamePaymentScreen({ route, navigation }: any) {
                             ? `${board.numbers.join(' ')} | ${board.specialNumbers ? board.specialNumbers.join(' ') : ''}`
                             : ((gameId === 'loto_235' && playType?.includes('Bao 2 số')) || (gameId === 'dientoan_636' && playType?.includes('Bao')))
                               ? `Danh sách bộ số: ${board.numbers.join(', ')}`
-                              : ((gameId === 'max_3d' || gameId === 'max_3d_pro') && board.numbers.length === 6)
-                                ? `${board.numbers.slice(0, 3).join(' ')} | ${board.numbers.slice(3, 6).join(' ')}`
-                                : (Array.isArray(board.numbers) ? board.numbers.join(', ') : board.numbers)}
+                              : ((gameId === 'dientoan_123' || playType?.includes('1-2-3') || playType?.includes('1*2*3')) && Array.isArray(board.numbers) && board.numbers.join('').replace(/\D/g, '').length === 6)
+                                ? (() => {
+                                    const d = board.numbers.join('').replace(/\D/g, '');
+                                    return `${d[0]} - ${d.slice(1, 3)} - ${d.slice(3, 6)}`;
+                                  })()
+                                : ((gameId === 'max_3d' || gameId === 'max_3d_pro') && board.numbers.length === 6)
+                                  ? `${board.numbers.slice(0, 3).join(' ')} | ${board.numbers.slice(3, 6).join(' ')}`
+                                  : (Array.isArray(board.numbers) ? board.numbers.join(', ') : board.numbers)}
                         </Text>
                       )}
                     </View>
@@ -337,9 +342,14 @@ export default function GamePaymentScreen({ route, navigation }: any) {
                         ? `${board.numbers.join(' ')} | ${board.specialNumbers ? board.specialNumbers.join(' ') : ''}`
                         : ((gameId === 'loto_235' && playType.includes('Bao 2 số')) || (gameId === 'dientoan_636' && playType.includes('Bao')))
                           ? `Danh sách bộ số: ${board.numbers.join(', ')}`
-                          : ((gameId === 'max_3d' || gameId === 'max_3d_pro') && board.numbers.length === 6)
-                            ? `${board.numbers.slice(0, 3).join(' ')} | ${board.numbers.slice(3, 6).join(' ')}`
-                            : board.numbers.join(' ')}
+                          : ((gameId === 'dientoan_123' || playType?.includes('1-2-3') || playType?.includes('1*2*3')) && Array.isArray(board.numbers) && board.numbers.join('').replace(/\D/g, '').length === 6)
+                            ? (() => {
+                                const d = board.numbers.join('').replace(/\D/g, '');
+                                return `${d[0]} - ${d.slice(1, 3)} - ${d.slice(3, 6)}`;
+                              })()
+                            : ((gameId === 'max_3d' || gameId === 'max_3d_pro') && board.numbers.length === 6)
+                              ? `${board.numbers.slice(0, 3).join(' ')} | ${board.numbers.slice(3, 6).join(' ')}`
+                              : board.numbers.join(' ')}
                   </Text>
                 </View>
               )}

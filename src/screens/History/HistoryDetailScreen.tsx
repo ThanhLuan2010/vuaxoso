@@ -29,6 +29,94 @@ const parseWinningNumbers = (raw: any): string[] => {
   return [];
 };
 
+const isPermDigits = (s1: string, s2: string): boolean =>
+  s1.split('').sort().join('') === s2.split('').sort().join('');
+
+const getThanTai4HitFlags = (nums: any[], wNumbers: any[]): boolean[] | null => {
+  const cleanWin = (wNumbers || []).map(x => String(x ?? '').trim()).filter(x => x !== '');
+  const cleanNums = (nums || []).map(x => String(x ?? '').trim()).filter(x => x !== '');
+  const joinedWin = cleanWin.join('').replace(/\D/g, '');
+  const winStr = joinedWin.length === 4
+    ? joinedWin
+    : (cleanWin.length === 1 && joinedWin.length > 0 && joinedWin.length < 4 ? joinedWin.padStart(4, '0') : joinedWin);
+  const ticketStr = cleanNums.join('').replace(/\D/g, '');
+  if (winStr.length !== 4 || ticketStr.length !== 4) return null;
+
+  const [A, , , D] = ticketStr;
+  const [W, , , Z] = winStr;
+  const first3Ticket = ticketStr.slice(0, 3);
+  const first3Win = winStr.slice(0, 3);
+  const last3Ticket = ticketStr.slice(1, 4);
+  const last3Win = winStr.slice(1, 4);
+
+  let flags: [boolean, boolean, boolean, boolean] = [false, false, false, false];
+  if (ticketStr === winStr || isPermDigits(ticketStr, winStr)) {
+    flags = [true, true, true, true];
+  } else if (last3Ticket === last3Win) {
+    flags = [false, true, true, true];
+  } else if (first3Ticket === first3Win) {
+    flags = [true, true, true, false];
+  } else if (isPermDigits(last3Ticket, last3Win)) {
+    flags = [false, true, true, true];
+  } else if (isPermDigits(first3Ticket, first3Win)) {
+    flags = [true, true, true, false];
+  } else if (ticketStr.slice(2, 4) === winStr.slice(2, 4)) {
+    flags = [false, false, true, true];
+  } else if (ticketStr.slice(0, 2) === winStr.slice(0, 2)) {
+    flags = [true, true, false, false];
+  } else if (D === Z) {
+    flags = [false, false, false, true];
+  } else if (A === W) {
+    flags = [true, false, false, false];
+  }
+
+  if (cleanNums.length === 4) {
+    return flags;
+  }
+  if (cleanNums.length === 1) {
+    return [flags.some(Boolean)];
+  }
+  return null;
+};
+
+const parseDt123Groups = (arr: any[]): [string, string, string] | null => {
+  const clean = (arr || []).map(x => String(x ?? '').trim()).filter(x => x !== '');
+  if (clean.length === 0) return null;
+  if (clean.length === 3 && clean[0].length <= 1 && clean[1].length <= 2 && clean[2].length <= 3) {
+    return [clean[0].slice(-1), clean[1].padStart(2, '0'), clean[2].padStart(3, '0')];
+  }
+  const joined = clean.join('').replace(/\D/g, '');
+  if (joined.length === 6) {
+    return [joined[0], joined.slice(1, 3), joined.slice(3, 6)];
+  }
+  if (clean.length >= 3) {
+    return [clean[0].slice(-1), clean[1].padStart(2, '0').slice(-2), clean[2].padStart(3, '0').slice(-3)];
+  }
+  return null;
+};
+
+const getDt123HitFlags = (nums: any[], wNumbers: any[]): boolean[] | null => {
+  const winGroups = parseDt123Groups(wNumbers);
+  const ticketGroups = parseDt123Groups(nums);
+  if (!winGroups || !ticketGroups) return null;
+
+  const [tB1, tB2, tB3] = ticketGroups;
+  const [wB1, wB2, wB3] = winGroups;
+
+  const hit1 = tB1 === wB1;
+
+  let hit2: [boolean, boolean] = [false, false];
+  if (tB2 === wB2) hit2 = [true, true];
+  else if (tB2[1] === wB2[1]) hit2 = [false, true];
+
+  let hit3: [boolean, boolean, boolean] = [false, false, false];
+  if (tB3 === wB3 || isPermDigits(tB3, wB3)) hit3 = [true, true, true];
+  else if (tB3.slice(1) === wB3.slice(1)) hit3 = [false, true, true];
+  else if (tB3[2] === wB3[2]) hit3 = [false, false, true];
+
+  return [hit1, hit2[0], hit2[1], hit3[0], hit3[1], hit3[2]];
+};
+
 export default function HistoryDetailScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -40,6 +128,7 @@ export default function HistoryDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [selectedNumbers, setSelectedNumbers] = useState<string[]>([]);
+  const [selectedNumbersItem, setSelectedNumbersItem] = useState<any>(null);
   const [allNumbersModalVisible, setAllNumbersModalVisible] = useState(false);
   const [allItemsModalVisible, setAllItemsModalVisible] = useState(false);
   const [drawInfo, setDrawInfo] = useState<any>(null);
@@ -410,12 +499,61 @@ export default function HistoryDetailScreen() {
     return false;
   }, [winningNumbersList]);
 
+  const isThanTai4DigitMatch = useCallback((item: any, digitIdx: number) => {
+    if (!winningNumbersList || winningNumbersList.length === 0) return false;
+    const rawNums = Array.isArray(item?.numbers)
+      ? item.numbers.flatMap((n: any) => String(n).trim().split(/\s+/)).filter(Boolean)
+      : [];
+    const flags = getThanTai4HitFlags(rawNums, winningNumbersList);
+    return Boolean(flags && digitIdx >= 0 && digitIdx < flags.length && flags[digitIdx]);
+  }, [winningNumbersList]);
+
+  const renderDt123Formatted = useCallback((nums: string[], fontSize?: number) => {
+    const groups = parseDt123Groups(nums);
+    const baseStyle = fontSize
+      ? { fontSize, color: '#0F2942', fontWeight: '500' as const }
+      : styles.ticketNumText;
+    const winStyle = { color: '#E51F27', fontWeight: 'bold' as const };
+    const dashStyle = [baseStyle, { color: '#94A3B8', fontWeight: '600' as const }];
+
+    if (!groups) {
+      return nums.map((n, i) => (
+        <Text key={i} style={baseStyle}>{n}</Text>
+      ));
+    }
+
+    const [g1, g2, g3] = groups;
+    const flags = getDt123HitFlags(nums, winningNumbersList);
+
+    return (
+      <>
+        <Text style={[baseStyle, flags?.[0] && winStyle]}>{g1}</Text>
+        <Text style={dashStyle}>-</Text>
+        <View style={{ flexDirection: 'row' }}>
+          {g2.split('').map((d, di) => (
+            <Text key={`g2-${di}`} style={[baseStyle, flags?.[1 + di] && winStyle]}>{d}</Text>
+          ))}
+        </View>
+        <Text style={dashStyle}>-</Text>
+        <View style={{ flexDirection: 'row' }}>
+          {g3.split('').map((d, di) => (
+            <Text key={`g3-${di}`} style={[baseStyle, flags?.[3 + di] && winStyle]}>{d}</Text>
+          ))}
+        </View>
+      </>
+    );
+  }, [winningNumbersList]);
+
   const isNumberMatch = useCallback((n: string) => {
     if (!winningNumbersList || winningNumbersList.length === 0) return false;
     const cleanN = String(n || '').trim();
     if (!cleanN) return false;
 
     const gType = (ticket?.gameType || '').toLowerCase();
+
+    if (gType === 'than_tai_4' || gType === 'than_tai' || gType === 'dientoan_123' || gType === 'dientoan123') {
+      return false;
+    }
 
     // Với Lotto 5/35 & 5/70: chỉ so khớp với 5 số chính (slice 0..5)
     if (gType === 'lotto_535' || gType === 'lotto_570') {
@@ -854,35 +992,21 @@ export default function HistoryDetailScreen() {
     if (gType.includes('636')) {
       const main6 = new Set(winningNumbersList.slice(0, 6).map((n: any) => String(n).trim().padStart(2, '0')));
       const matchCount = flatNums.filter((n: string) => main6.has(n.padStart(2, '0'))).length;
-      return matchCount >= 4; // Trúng từ 4 số trở lên
+      if (flatNums.length === 4) return main6.size >= 2;
+      if (flatNums.length === 5) return matchCount >= 1;
+      return matchCount >= 2; // Trúng từ 2 số trở lên
     }
 
     // --- GAME: ĐIỆN TOÁN THẦN TÀI 4 ---
-    if (gType === 'than_tai_4') {
-      const w = winningNumbersList.map((n: any) => String(n).trim());
-      if (w.length < 4) return false;
-      const itemStr = flatNums.join('');
-      const winStr = w.join('');
-      if (itemStr.length === 4 && winStr.length === 4) {
-        return itemStr === winStr ||
-          itemStr.slice(-3) === winStr.slice(-3) ||
-          itemStr.slice(-2) === winStr.slice(-2) ||
-          (itemStr[0] === winStr[0] && itemStr[3] === winStr[3]);
-      }
-      return false;
+    if (gType === 'than_tai_4' || gType === 'than_tai') {
+      const flags = getThanTai4HitFlags(item?.numbers || flatNums, winningNumbersList);
+      return Boolean(flags && flags.some(Boolean));
     }
 
     // --- GAME: ĐIỆN TOÁN 1*2*3 ---
-    if (gType === 'dientoan_123') {
-      const w = winningNumbersList.map((n: any) => String(n).trim());
-      if (w.length < 3) return false;
-      if (flatNums.length >= 3) {
-        const b1Match = flatNums[0].slice(-1) === w[0].slice(-1);
-        const b2Match = flatNums[1].padStart(2, '0').slice(-2) === w[1].padStart(2, '0').slice(-2);
-        const b3Match = flatNums[2].padStart(3, '0').slice(-3) === w[2].padStart(3, '0').slice(-3);
-        return (b1Match && b2Match && b3Match) || (b2Match && b3Match) || (b1Match && b3Match) || b3Match || (b1Match && b2Match) || b2Match || b1Match;
-      }
-      return false;
+    if (gType === 'dientoan_123' || gType === 'dientoan123' || pType.includes('1-2-3') || pType.includes('1*2*3')) {
+      const flags = getDt123HitFlags(item?.numbers || flatNums, winningNumbersList);
+      return Boolean(flags && flags.some(Boolean));
     }
 
     // --- GAME: MAX 4D ---
@@ -1065,28 +1189,38 @@ export default function HistoryDetailScreen() {
       return isNumberMatch(n);
     }
 
-    const pType = (item?.playType || ticket?.playType || '').toLowerCase();
-    const w = winningNumbersList;
+    const pType = (item?.playType || ticket?.playType || '').replace(/\s*\(.*?\)\s*/g, '').trim().toLowerCase();
+    const w = winningNumbersList.map((num: any) => String(num || '').trim());
     const isMB = w.length >= 27 || gType.includes('mb') || (ticket?.region || '').toLowerCase() === 'mb';
 
     const special = w[0] || '';
-    const specialLast2 = special.slice(-2);
-    const specialFirst2 = special.slice(0, 2);
-    const specialLast3 = special.slice(-3);
-    const specialFirst3 = special.slice(0, 3);
-    const specialLast4 = special.slice(-4);
-    const specialFirst4 = special.slice(0, 4);
+    const specialPad2 = special.padStart(2, '0');
+    const specialPad3 = special.padStart(3, '0');
+    const specialPad4 = special.padStart(4, '0');
+    const specialLast2 = specialPad2.slice(-2);
+    const specialFirst2 = specialPad2.slice(0, 2);
+    const specialLast3 = specialPad3.slice(-3);
+    const specialFirst3 = specialPad3.slice(0, 3);
+    const specialLast4 = specialPad4.slice(-4);
+    const specialFirst4 = specialPad4.slice(0, 4);
 
     const g1 = w[1] || '';
-    const g1Last2 = g1.slice(-2);
-    const g1First2 = g1.slice(0, 2);
-    const g1Last3 = g1.slice(-3);
-    const g1First3 = g1.slice(0, 3);
-    const g1Last4 = g1.slice(-4);
-    const g1First4 = g1.slice(0, 4);
+    const g1Pad2 = g1.padStart(2, '0');
+    const g1Pad3 = g1.padStart(3, '0');
+    const g1Pad4 = g1.padStart(4, '0');
+    const g1Last2 = g1Pad2.slice(-2);
+    const g1First2 = g1Pad2.slice(0, 2);
+    const g1Last3 = g1Pad3.slice(-3);
+    const g1First3 = g1Pad3.slice(0, 3);
+    const g1Last4 = g1Pad4.slice(-4);
+    const g1First4 = g1Pad4.slice(0, 4);
 
-    const allLast2Set = new Set(w.map(num => String(num || '').trim().padStart(2, '0').slice(-2)));
-    const allFirst2 = w.map(num => String(num || '').trim().padStart(2, '0').slice(0, 2));
+    const pad2 = cleanN.padStart(2, '0');
+    const pad3 = cleanN.padStart(3, '0');
+    const pad4 = cleanN.padStart(4, '0');
+
+    const allLast2Set = new Set(w.map(num => num.padStart(2, '0').slice(-2)));
+    const allFirst2 = w.map(num => num.padStart(2, '0').slice(0, 2));
 
     let g3Pool: string[] = [];
     let g4Pool: string[] = [];
@@ -1121,61 +1255,100 @@ export default function HistoryDetailScreen() {
         const parts = cleanN.split('&').map(p => p.trim().padStart(2, '0')).filter(p => /^\d{2}$/.test(p));
         return parts.length >= 2 && parts.every(p => !allLast2Set.has(p));
       }
-      return !allLast2Set.has(cleanN.padStart(2, '0'));
+      return !allLast2Set.has(pad2);
     }
 
-    // 1. Xiên G1 / Xiên giải 1
-    if (pType.includes('xiên g1') || pType.includes('xiên giải 1') || pType.includes('xien g1') || pType.includes('xien giai 1')) {
-      return g1Last2.includes(cleanN);
-    }
-    // 2. Xiên ĐB
-    if (pType.includes('xiên đb') || pType.includes('xien db')) {
-      return specialLast2.includes(cleanN);
-    }
-    // 3. Xiên 3 G1 / Xiên 3 càng giải 1
-    if (pType.includes('xiên 3 g1') || pType.includes('xien 3 g1') || pType.includes('xiên 3 càng giải 1') || pType.includes('xien 3 cang giai 1')) {
+    // 1. Xiên 3 G1 / Xiên 3 càng giải 1
+    if (pType.includes('xiên 3 g1') || pType.includes('xien 3 g1') || pType.includes('xiên 3 càng giải 1') || pType.includes('xien 3 cang giai 1') || pType.includes('xiên 3 giải 1') || pType.includes('xien 3 giai 1')) {
       return g1Last3.includes(cleanN);
     }
-    // 4. Xiên 3 ĐB / Xiên 3 càng ĐB
+    // 2. Xiên 3 ĐB / Xiên 3 càng ĐB
     if (pType.includes('xiên 3 đb') || pType.includes('xien 3 db') || pType.includes('xiên 3 càng đb') || pType.includes('xien 3 cang db')) {
       return specialLast3.includes(cleanN);
     }
-    // 5. Xiên 4 G1 / Xiên 4 càng giải 1
-    if (pType.includes('xiên 4 g1') || pType.includes('xien 4 g1') || pType.includes('xiên 4 càng giải 1') || pType.includes('xien 4 cang giai 1')) {
+    // 3. Xiên 4 G1 / Xiên 4 càng giải 1
+    if (pType.includes('xiên 4 g1') || pType.includes('xien 4 g1') || pType.includes('xiên 4 càng giải 1') || pType.includes('xien 4 cang giai 1') || pType.includes('xiên 4 giải 1') || pType.includes('xien 4 giai 1')) {
       return g1Last4.includes(cleanN);
     }
-    // 6. Xiên 4 ĐB / Xiên 4 càng ĐB
+    // 4. Xiên 4 ĐB / Xiên 4 càng ĐB
     if (pType.includes('xiên 4 đb') || pType.includes('xien 4 db') || pType.includes('xiên 4 càng đb') || pType.includes('xien 4 cang db')) {
       return specialLast4.includes(cleanN);
     }
-    // 7. Đề ĐB
-    if (pType.includes('đề đb') || pType.includes('de db') || pType === 'đề đặc biệt') {
-      return cleanN.padStart(2, '0') === specialLast2;
+    // 5. Xiên G1 / Xiên giải 1
+    if (pType.includes('xiên g1') || pType.includes('xiên giải 1') || pType.includes('xien g1') || pType.includes('xien giai 1') || pType.includes('xiên giải nhất')) {
+      return g1Last2.includes(cleanN);
     }
-    // 8. Đề đầu ĐB
-    if (pType.includes('đề đầu đb') || pType.includes('de dau db')) {
-      return cleanN.padStart(2, '0') === specialFirst2;
+    // 6. Xiên ĐB
+    if (pType.includes('xiên đb') || pType.includes('xien db')) {
+      return specialLast2.includes(cleanN);
     }
-    // 9. Đề G1
-    if (pType.includes('đề g1') || pType.includes('de g1') || pType.includes('đề giải 1')) {
-      return cleanN.padStart(2, '0') === g1Last2;
+
+    // 6.5. Đảo 2 số / 3 càng đảo / 4 càng đảo (kiểm tra Đầu trước)
+    if (pType.includes('4c đảo đầu g1') || pType.includes('4c dao dau g1') || pType.includes('4 càng đảo đầu g1') || pType.includes('4 càng đảo đầu giải 1')) {
+      return isPermDigits(pad4.slice(-4), g1First4);
     }
-    // 10. Đề đầu G1
-    if (pType.includes('đề đầu g1') || pType.includes('de dau g1') || pType.includes('đề đầu giải 1')) {
-      return cleanN.padStart(2, '0') === g1First2;
+    if (pType.includes('4c đảo đầu đb') || pType.includes('4c dao dau db') || pType.includes('4 càng đảo đầu đb')) {
+      return isPermDigits(pad4.slice(-4), specialFirst4);
+    }
+    if (pType.includes('4c đảo g1') || pType.includes('4c dao g1') || pType.includes('4 càng đảo g1') || pType.includes('4 càng đảo giải 1')) {
+      return isPermDigits(pad4.slice(-4), g1Last4);
+    }
+    if (pType.includes('4c đảo đb') || pType.includes('4c dao db') || pType.includes('4 càng đảo đb')) {
+      return isPermDigits(pad4.slice(-4), specialLast4);
+    }
+    if (pType.includes('3c đảo đầu g1') || pType.includes('3c dao dau g1') || pType.includes('3 càng đảo đầu g1') || pType.includes('3 càng đảo đầu giải 1')) {
+      return isPermDigits(pad3.slice(-3), g1First3);
+    }
+    if (pType.includes('3c đảo đầu đb') || pType.includes('3c dao dau db') || pType.includes('3 càng đảo đầu đb')) {
+      return isPermDigits(pad3.slice(-3), specialFirst3);
+    }
+    if (pType.includes('3c đảo g1') || pType.includes('3c dao g1') || pType.includes('3 càng đảo g1') || pType.includes('3 càng đảo giải 1')) {
+      return isPermDigits(pad3.slice(-3), g1Last3);
+    }
+    if (pType.includes('3c đảo đb') || pType.includes('3c dao db') || pType.includes('3 càng đảo đb')) {
+      return isPermDigits(pad3.slice(-3), specialLast3);
+    }
+    if (pType.includes('đảo đầu g1') || pType.includes('dao dau g1') || pType.includes('đảo đầu giải 1')) {
+      return isPermDigits(pad2.slice(-2), g1First2);
+    }
+    if (pType.includes('đảo đầu đb') || pType.includes('dao dau db')) {
+      return isPermDigits(pad2.slice(-2), specialFirst2);
+    }
+    if (pType.includes('đảo g1') || pType.includes('dao g1') || pType.includes('đảo giải 1')) {
+      return isPermDigits(pad2.slice(-2), g1Last2);
+    }
+    if (pType.includes('đảo đb') || pType.includes('dao db')) {
+      return isPermDigits(pad2.slice(-2), specialLast2);
+    }
+
+    // 7. Đề đầu ĐB (check trước Đề ĐB)
+    if (pType.includes('đề đầu đb') || pType.includes('de dau db') || pType.includes('đề đầu đặc biệt') || pType.includes('de dau dac biet')) {
+      return pad2 === specialFirst2;
+    }
+    // 8. Đề ĐB
+    if (pType.includes('đề đb') || pType.includes('de db') || pType === 'đề đặc biệt' || pType === 'de dac biet') {
+      return pad2 === specialLast2;
+    }
+    // 9. Đề đầu G1 (check trước Đề G1)
+    if (pType.includes('đề đầu g1') || pType.includes('de dau g1') || pType.includes('đề đầu giải 1') || pType.includes('de dau giai 1') || pType.includes('đề đầu giải nhất')) {
+      return pad2 === g1First2;
+    }
+    // 10. Đề G1
+    if (pType.includes('đề g1') || pType.includes('de g1') || pType.includes('đề giải 1') || pType.includes('de giai 1') || pType.includes('đề giải nhất')) {
+      return pad2 === g1Last2;
     }
     // 11. Đề giải 7
-    if (pType.includes('đề giải 7') || pType.includes('de giai 7')) {
-      return g7Pool.some(x => x.slice(-2) === cleanN.padStart(2, '0'));
+    if (pType.includes('đề giải 7') || pType.includes('de giai 7') || pType.includes('đề g7') || pType.includes('de g7')) {
+      return g7Pool.some(x => x.padStart(2, '0').slice(-2) === pad2);
     }
     // 12. Đề giải 8
-    if (pType.includes('đề giải 8') || pType.includes('de giai 8')) {
-      return g8.slice(-2) === cleanN.padStart(2, '0');
+    if (pType.includes('đề giải 8') || pType.includes('de giai 8') || pType.includes('đề g8') || pType.includes('de g8')) {
+      return g8.padStart(2, '0').slice(-2) === pad2;
     }
     // 13. Đề đầu đuôi
     if (pType.includes('đề đầu đuôi') || pType.includes('de dau duoi')) {
-      const other2 = isMB ? g7Pool.map(x => x.slice(-2)) : [g8.slice(-2)];
-      return cleanN.padStart(2, '0') === specialLast2 || other2.includes(cleanN.padStart(2, '0'));
+      const other2 = isMB ? g7Pool.map(x => x.padStart(2, '0').slice(-2)) : [g8.padStart(2, '0').slice(-2)];
+      return pad2 === specialLast2 || other2.includes(pad2);
     }
     // 14. Đề đầu (hàng chục giải ĐB)
     if ((pType === 'đề đầu' || pType === 'de dau') && !pType.includes('đb') && !pType.includes('g1') && !pType.includes('giải 1')) {
@@ -1185,49 +1358,49 @@ export default function HistoryDetailScreen() {
     if ((pType === 'đề đuôi' || pType === 'de duoi') && !pType.includes('đb') && !pType.includes('g1') && !pType.includes('giải 1')) {
       return cleanN === special.slice(-1);
     }
-    // 16. 3 Càng ĐB
-    if (pType.includes('3 càng đb') || pType.includes('3 cang db') || pType === '3 càng' || pType === '3 cang') {
-      return cleanN.padStart(3, '0') === specialLast3;
-    }
-    // 17. 3 Càng đầu ĐB
+    // 16. 3 Càng đầu ĐB (check trước 3 Càng ĐB)
     if (pType.includes('3 càng đầu đb') || pType.includes('3 cang dau db')) {
-      return cleanN.padStart(3, '0') === specialFirst3;
+      return pad3 === specialFirst3;
     }
-    // 18. 3 Càng G1 / 3 Càng giải 1
-    if (pType.includes('3 càng g1') || pType.includes('3 cang g1') || pType.includes('3 càng giải 1')) {
-      return cleanN.padStart(3, '0') === g1Last3;
+    // 17. 3 Càng ĐB
+    if (pType.includes('3 càng đb') || pType.includes('3 cang db') || pType === '3 càng' || pType === '3 cang') {
+      return pad3 === specialLast3;
     }
-    // 19. 3 Càng đầu G1
-    if (pType.includes('3 càng đầu g1') || pType.includes('3 cang dau g1')) {
-      return cleanN.padStart(3, '0') === g1First3;
+    // 18. 3 Càng đầu G1 / 3 Càng đầu giải 1 (check trước 3 Càng G1)
+    if (pType.includes('3 càng đầu g1') || pType.includes('3 cang dau g1') || pType.includes('3 càng đầu giải 1') || pType.includes('3 cang dau giai 1') || pType.includes('3 càng đầu giải nhất')) {
+      return pad3 === g1First3;
+    }
+    // 19. 3 Càng G1 / 3 Càng giải 1
+    if (pType.includes('3 càng g1') || pType.includes('3 cang g1') || pType.includes('3 càng giải 1') || pType.includes('3 cang giai 1') || pType.includes('3 càng giải nhất')) {
+      return pad3 === g1Last3;
     }
     // 20. 3 Càng giải 6 (MB)
     if (pType.includes('3 càng giải 6') || pType.includes('3 cang giai 6') || pType.includes('3 càng g6')) {
-      return g6Pool.some(x => x.slice(-3) === cleanN.padStart(3, '0'));
+      return g6Pool.some(x => x.padStart(3, '0').slice(-3) === pad3);
     }
     // 21. 3 Càng giải 7 (MN/MT)
     if (pType.includes('3 càng giải 7') || pType.includes('3 cang giai 7') || pType.includes('3 càng g7')) {
-      return g7Pool.some(x => x.slice(-3) === cleanN.padStart(3, '0'));
+      return g7Pool.some(x => x.padStart(3, '0').slice(-3) === pad3);
     }
     // 22. 3 Càng đầu đuôi
     if (pType.includes('3 càng đầu đuôi') || pType.includes('3 cang dau duoi')) {
-      return cleanN.padStart(3, '0') === specialLast3 || (isMB ? g6Pool.some(x => x.slice(-3) === cleanN) : g7Pool.some(x => x.slice(-3) === cleanN));
+      return pad3 === specialLast3 || (isMB ? g6Pool.some(x => x.padStart(3, '0').slice(-3) === pad3) : g7Pool.some(x => x.padStart(3, '0').slice(-3) === pad3));
     }
-    // 23. 4 Càng ĐB
-    if (pType.includes('4 càng đb') || pType.includes('4 cang db') || pType === '4 càng' || pType === '4 cang') {
-      return cleanN.padStart(4, '0') === specialLast4;
-    }
-    // 24. 4 Càng đầu ĐB
+    // 23. 4 Càng đầu ĐB (check trước 4 Càng ĐB)
     if (pType.includes('4 càng đầu đb') || pType.includes('4 cang dau db')) {
-      return cleanN.padStart(4, '0') === specialFirst4;
+      return pad4 === specialFirst4;
     }
-    // 25. 4 Càng G1 / 4 Càng giải 1
-    if (pType.includes('4 càng g1') || pType.includes('4 cang g1') || pType.includes('4 càng giải 1')) {
-      return cleanN.padStart(4, '0') === g1Last4;
+    // 24. 4 Càng ĐB
+    if (pType.includes('4 càng đb') || pType.includes('4 cang db') || pType === '4 càng' || pType === '4 cang') {
+      return pad4 === specialLast4;
     }
-    // 26. 4 Càng đầu G1
-    if (pType.includes('4 càng đầu g1') || pType.includes('4 cang dau g1') || pType.includes('4 càng đầu giải 1')) {
-      return cleanN.padStart(4, '0') === g1First4;
+    // 25. 4 Càng đầu G1 / 4 Càng đầu giải 1 (check trước 4 Càng G1)
+    if (pType.includes('4 càng đầu g1') || pType.includes('4 cang dau g1') || pType.includes('4 càng đầu giải 1') || pType.includes('4 cang dau giai 1') || pType.includes('4 càng đầu giải nhất')) {
+      return pad4 === g1First4;
+    }
+    // 26. 4 Càng G1 / 4 Càng giải 1
+    if (pType.includes('4 càng g1') || pType.includes('4 cang g1') || pType.includes('4 càng giải 1') || pType.includes('4 cang giai 1') || pType.includes('4 càng giải nhất')) {
+      return pad4 === g1Last4;
     }
     // 27. Lô xiên (Xiên 2, 3, 4)
     if (pType.includes('xiên') || pType.includes('xien')) {
@@ -1235,20 +1408,20 @@ export default function HistoryDetailScreen() {
         const parts = cleanN.split('&').map(p => p.trim().padStart(2, '0')).filter(p => /^\d{2}$/.test(p));
         return parts.length >= 2 && parts.every(p => allLast2Set.has(p));
       }
-      return allLast2Set.has(cleanN.padStart(2, '0'));
+      return allLast2Set.has(pad2);
     }
     // 28. Lô giải 3, 4, 5, 6
     if (pType.includes('lô giải 3') || pType.includes('lo giai 3')) {
-      return g3Pool.some(x => x.slice(-2) === cleanN.padStart(2, '0'));
+      return g3Pool.some(x => x.padStart(2, '0').slice(-2) === pad2);
     }
     if (pType.includes('lô giải 4') || pType.includes('lo giai 4')) {
-      return g4Pool.some(x => x.slice(-2) === cleanN.padStart(2, '0'));
+      return g4Pool.some(x => x.padStart(2, '0').slice(-2) === pad2);
     }
     if (pType.includes('lô giải 5') || pType.includes('lo giai 5')) {
-      return g5Pool.some(x => x.slice(-2) === cleanN.padStart(2, '0'));
+      return g5Pool.some(x => x.padStart(2, '0').slice(-2) === pad2);
     }
     if (pType.includes('lô giải 6') || pType.includes('lo giai 6')) {
-      return g6Pool.some(x => x.slice(-2) === cleanN.padStart(2, '0'));
+      return g6Pool.some(x => x.padStart(2, '0').slice(-2) === pad2);
     }
     // 29. Lô 2 đầu số / Lô 2 số đầu 1k
     if (
@@ -1256,21 +1429,21 @@ export default function HistoryDetailScreen() {
       pType.includes('lô 2 số đầu') || pType.includes('lo 2 so dau') ||
       pType.includes('lô đầu số') || pType.includes('lo dau so')
     ) {
-      return allFirst2.includes(cleanN.padStart(2, '0'));
+      return allFirst2.includes(pad2);
     }
     // 30. Bao Lô 3 số, 4 số
-    if (cleanN.length === 3 || pType.includes('lô 3 số') || pType.includes('lo 3 so')) {
-      return w.some(num => num.length >= 3 && num.slice(-3) === cleanN.padStart(3, '0'));
+    if (pType.includes('lô 3 số') || pType.includes('lo 3 so') || cleanN.length === 3) {
+      return w.some(num => num.length >= 3 && num.slice(-3) === pad3);
     }
-    if (cleanN.length === 4 || pType.includes('lô 4 số') || pType.includes('lo 4 so')) {
-      return w.some(num => num.length >= 4 && num.slice(-4) === cleanN.padStart(4, '0'));
+    if (pType.includes('lô 4 số') || pType.includes('lo 4 so') || cleanN.length === 4) {
+      return w.some(num => num.length >= 4 && num.slice(-4) === pad4);
     }
     // Mặc định: Bao Lô 2 số
-    return allLast2Set.has(cleanN.padStart(2, '0'));
+    return allLast2Set.has(pad2);
   }, [winningNumbersList, ticket?.gameType, ticket?.playType, ticket?.region, isNumberMatch]);
 
   // Kiểm tra một con số trên bảng kết quả xem có phải số trúng của vé không để highlight "Trúng"
-  const isResultNumberHit = useCallback((winNum: string, rowLabel?: string) => {
+  const isResultNumberHit = useCallback((winNum: string, rowLabel?: string, digitIdx?: number) => {
     if (!winNum || typeof winNum !== 'string') return false;
     const cleanWin = winNum.trim();
     if (!cleanWin) return false;
@@ -1280,7 +1453,7 @@ export default function HistoryDetailScreen() {
     if (!isWinning) return false;
 
     const gType = (ticket?.gameType || '').toLowerCase();
-    const pType = (ticket?.playType || '').toLowerCase();
+    const pType = (ticket?.playType || '').replace(/\s*\(.*?\)\s*/g, '').trim().toLowerCase();
 
     // 1. Nhóm game Lô Đề & Xổ Số 3 Miền (xoso_3mien, lode, MB, MT, MN, kienthiet...)
     const isLodeGame = ['xoso_3mien', 'lode', 'mb', 'mt', 'mn', 'lode_3mien'].includes(gType) || gType.startsWith('kienthiet');
@@ -1604,11 +1777,49 @@ export default function HistoryDetailScreen() {
       });
     }
 
-    // 3. Các game khác (Vietlott, Keno, Điện toán)
+    // 3. Thần Tài 4: highlight đúng các vị trí chữ số trúng trên kết quả
+    if ((gType === 'than_tai_4' || gType === 'than_tai') && !pType.includes('1-2-3') && !pType.includes('1*2*3')) {
+      const boards = ticket?.items && ticket.items.length > 0
+        ? ticket.items
+        : [{ numbers: ticket?.numbers || [] }];
+      if (typeof digitIdx === 'number' && winningNumbersList.length === 4) {
+        return boards.some((b: any) => {
+          const bNums = Array.isArray(b?.numbers)
+            ? b.numbers.flatMap((n: any) => String(n).trim().split(/\s+/)).filter(Boolean)
+            : [];
+          const flags = getThanTai4HitFlags(bNums, winningNumbersList);
+          return Boolean(flags && flags.length === 4 && flags[digitIdx]);
+        });
+      }
+      return false;
+    }
+
+    // 3.5. Điện toán 1*2*3: highlight đúng bộ số trúng (Bộ 1 / Bộ 2 / Bộ 3)
+    if (gType === 'dientoan_123' || gType === 'dientoan123' || pType.includes('1-2-3') || pType.includes('1*2*3')) {
+      const boards = ticket?.items && ticket.items.length > 0
+        ? ticket.items
+        : [{ numbers: ticket?.numbers || [] }];
+      if (typeof digitIdx === 'number' && winningNumbersList.length >= 3) {
+        return boards.some((b: any) => {
+          const bNums = Array.isArray(b?.numbers)
+            ? b.numbers.flatMap((n: any) => String(n).trim().split(/\s+/)).filter(Boolean)
+            : [];
+          const flags = getDt123HitFlags(bNums, winningNumbersList);
+          if (!flags) return false;
+          if (digitIdx === 0) return flags[0];
+          if (digitIdx === 1) return flags[1] || flags[2];
+          if (digitIdx === 2) return flags[3] || flags[4] || flags[5];
+          return false;
+        });
+      }
+      return false;
+    }
+
+    // 4. Các game khác (Vietlott, Keno, Điện toán)
     if (userBetNumbers.has(cleanWin)) return true;
     if (userBetNumbers.has(cleanWin.padStart(2, '0'))) return true;
     return false;
-  }, [isWinning, ticket?.gameType, ticket?.playType, ticket?.region, userBetNumbers, winningXienNumbers, winningNumbersList]);
+  }, [isWinning, ticket?.gameType, ticket?.playType, ticket?.region, ticket?.items, ticket?.numbers, userBetNumbers, winningXienNumbers, winningNumbersList]);
 
   const isMatchNumber = (winNum: string, rowLabel?: string) => {
     return isResultNumberHit(winNum, rowLabel);
@@ -1790,27 +2001,36 @@ export default function HistoryDetailScreen() {
                         {item.id || String.fromCharCode(65 + idx)}
                       </Text>
                       <View style={styles.ticketNumbers}>
-                        {itemNumbers.slice(0, 10).map((n: string, i: number) => {
-                          const isMax4d = (ticket?.gameType || '').toLowerCase().includes('max_4d') || (ticket?.gameType || '').toLowerCase().includes('max4d');
-                          const isMax3d = (ticket?.gameType || '').toLowerCase().includes('max_3d') || (ticket?.gameType || '').toLowerCase().includes('max3d');
-                          const isWinNum = isMax4d ? isMax4dDigitMatch(item, i) : isMax3d ? isMax3dDigitMatch(item, i) : isLodeBetNumberMatch(n, item);
-                          const showDivider = shouldSplitRow && ((itemNumbers.length === 6 && i === 3) || (itemNumbers.length === 2 && i === 1));
-                          return (
-                            <React.Fragment key={i}>
-                              {showDivider && (
-                                <View style={styles.ticketTextDivider} />
-                              )}
-                              <Text
-                                style={[
-                                  styles.ticketNumText,
-                                  isWinNum && { color: '#E51F27', fontWeight: 'bold' }
-                                ]}
-                              >
-                                {n}
-                              </Text>
-                            </React.Fragment>
-                          );
-                        })}
+                        {(() => {
+                          const gLower = (ticket?.gameType || '').toLowerCase();
+                          const pLower = (item?.playType || ticket?.playType || '').toLowerCase();
+                          const isDt123 = gLower === 'dientoan_123' || gLower === 'dientoan123' || pLower.includes('1-2-3') || pLower.includes('1*2*3');
+                          if (isDt123) {
+                            return renderDt123Formatted(itemNumbers);
+                          }
+                          const isMax4d = gLower.includes('max_4d') || gLower.includes('max4d');
+                          const isMax3d = gLower.includes('max_3d') || gLower.includes('max3d');
+                          const isThanTai4 = (gLower === 'than_tai_4' || gLower === 'than_tai');
+                          return itemNumbers.slice(0, 10).map((n: string, i: number) => {
+                            const isWinNum = isMax4d ? isMax4dDigitMatch(item, i) : isMax3d ? isMax3dDigitMatch(item, i) : isThanTai4 ? isThanTai4DigitMatch(item, i) : isLodeBetNumberMatch(n, item);
+                            const showDivider = shouldSplitRow && ((itemNumbers.length === 6 && i === 3) || (itemNumbers.length === 2 && i === 1));
+                            return (
+                              <React.Fragment key={i}>
+                                {showDivider && (
+                                  <View style={styles.ticketTextDivider} />
+                                )}
+                                <Text
+                                  style={[
+                                    styles.ticketNumText,
+                                    isWinNum && { color: '#E51F27', fontWeight: 'bold' }
+                                  ]}
+                                >
+                                  {n}
+                                </Text>
+                              </React.Fragment>
+                            );
+                          });
+                        })()}
                         {item.specialNumbers && item.specialNumbers.map((sNum: string, sIdx: number) => (
                           <View
                             key={`sp-${sIdx}`}
@@ -1831,6 +2051,7 @@ export default function HistoryDetailScreen() {
                         {itemNumbers.length > 10 && (
                           <TouchableOpacity onPress={() => {
                             setSelectedNumbers(itemNumbers);
+                            setSelectedNumbersItem(item);
                             setAllNumbersModalVisible(true);
                           }}>
                             <Text style={[styles.ticketNumText, { color: '#0084FA', fontWeight: 'bold' }]}>+{itemNumbers.length - 10} Xem thêm</Text>
@@ -1871,31 +2092,42 @@ export default function HistoryDetailScreen() {
                   >
                     <Text style={[styles.ticketLabel, isWinning && { color: '#E11D48' }]}>A</Text>
                     <View style={styles.ticketNumbers}>
-                      {singleNumbers.slice(0, 10).map((n: string, i: number) => {
-                        const isMax4d = (ticket?.gameType || '').toLowerCase().includes('max_4d') || (ticket?.gameType || '').toLowerCase().includes('max4d');
-                        const isMax3d = (ticket?.gameType || '').toLowerCase().includes('max_3d') || (ticket?.gameType || '').toLowerCase().includes('max3d');
-                        const isWinNum = isMax4d
-                          ? isMax4dDigitMatch({ numbers: singleNumbers }, i)
-                          : isMax3d
-                            ? isMax3dDigitMatch({ numbers: singleNumbers }, i)
-                            : isLodeBetNumberMatch(n);
-                        const showDivider = shouldSplitSingle && ((singleNumbers.length === 6 && i === 3) || (singleNumbers.length === 2 && i === 1));
-                        return (
-                          <React.Fragment key={i}>
-                            {showDivider && (
-                              <View style={styles.ticketTextDivider} />
-                            )}
-                            <Text
-                              style={[
-                                styles.ticketNumText,
-                                isWinNum && { color: '#E51F27', fontWeight: 'bold' }
-                              ]}
-                            >
-                              {n}
-                            </Text>
-                          </React.Fragment>
-                        );
-                      })}
+                      {(() => {
+                        const gLower = (ticket?.gameType || '').toLowerCase();
+                        const pLower = (ticket?.playType || '').toLowerCase();
+                        const isDt123 = gLower === 'dientoan_123' || gLower === 'dientoan123' || pLower.includes('1-2-3') || pLower.includes('1*2*3');
+                        if (isDt123) {
+                          return renderDt123Formatted(singleNumbers);
+                        }
+                        const isMax4d = gLower.includes('max_4d') || gLower.includes('max4d');
+                        const isMax3d = gLower.includes('max_3d') || gLower.includes('max3d');
+                        const isThanTai4 = (gLower === 'than_tai_4' || gLower === 'than_tai');
+                        return singleNumbers.slice(0, 10).map((n: string, i: number) => {
+                          const isWinNum = isMax4d
+                            ? isMax4dDigitMatch({ numbers: singleNumbers }, i)
+                            : isMax3d
+                              ? isMax3dDigitMatch({ numbers: singleNumbers }, i)
+                              : isThanTai4
+                                ? isThanTai4DigitMatch({ numbers: singleNumbers }, i)
+                                : isLodeBetNumberMatch(n);
+                          const showDivider = shouldSplitSingle && ((singleNumbers.length === 6 && i === 3) || (singleNumbers.length === 2 && i === 1));
+                          return (
+                            <React.Fragment key={i}>
+                              {showDivider && (
+                                <View style={styles.ticketTextDivider} />
+                              )}
+                              <Text
+                                style={[
+                                  styles.ticketNumText,
+                                  isWinNum && { color: '#E51F27', fontWeight: 'bold' }
+                                ]}
+                              >
+                                {n}
+                              </Text>
+                            </React.Fragment>
+                          );
+                        });
+                      })()}
                       {ticket?.specialNumbers && ticket.specialNumbers.map((sNum: string, sIdx: number) => (
                         <View key={`sp-${sIdx}`} style={styles.specialBallDetail}>
                           <Text style={styles.specialBallDetailText}>{sNum}</Text>
@@ -1911,6 +2143,7 @@ export default function HistoryDetailScreen() {
                       {singleNumbers.length > 10 && (
                         <TouchableOpacity onPress={() => {
                           setSelectedNumbers(singleNumbers);
+                          setSelectedNumbersItem(null);
                           setAllNumbersModalVisible(true);
                         }}>
                           <Text style={[styles.ticketNumText, { color: '#0084FA', fontWeight: 'bold' }]}>+{singleNumbers.length - 10} Xem thêm</Text>
@@ -2112,7 +2345,7 @@ export default function HistoryDetailScreen() {
               ) : (
                 <View style={styles.winningGrid}>
                   {winningNumbersList.map((num: string, idx: number) => {
-                    const isMatch = isResultNumberHit(num);
+                    const isMatch = isResultNumberHit(num, undefined, idx);
                     const isLottoGame = ticket?.gameType === 'lotto_535' || ticket?.gameType === 'lotto_570';
                     const isPowerGame = (ticket?.gameType || '').toLowerCase().includes('power') || (ticket?.gameType || '').toLowerCase().includes('655');
                     const isSpecialNumber = (isLottoGame && idx === 5) || (isPowerGame && idx === 6);
@@ -2239,34 +2472,43 @@ export default function HistoryDetailScreen() {
                   </Text>
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                  {itemNumbers.map((n: string, i: number) => {
-                    const isMax4d = (ticket?.gameType || '').toLowerCase().includes('max_4d') || (ticket?.gameType || '').toLowerCase().includes('max4d');
-                    const isMax3d = (ticket?.gameType || '').toLowerCase().includes('max_3d') || (ticket?.gameType || '').toLowerCase().includes('max3d');
-                    const isWinNum = isMax4d ? isMax4dDigitMatch(item, i) : isMax3d ? isMax3dDigitMatch(item, i) : ((isLode || isKienThiet) ? isLodeBetNumberMatch(n, item) : isNumberMatch(n));
+                  {(() => {
+                    const gLower = (ticket?.gameType || '').toLowerCase();
+                    const pLower = (item?.playType || ticket?.playType || '').toLowerCase();
+                    const isDt123 = gLower === 'dientoan_123' || gLower === 'dientoan123' || pLower.includes('1-2-3') || pLower.includes('1*2*3');
+                    if (isDt123) {
+                      return renderDt123Formatted(itemNumbers, 16);
+                    }
+                    const isMax4d = gLower.includes('max_4d') || gLower.includes('max4d');
+                    const isMax3d = gLower.includes('max_3d') || gLower.includes('max3d');
+                    const isThanTai4 = (gLower === 'than_tai_4' || gLower === 'than_tai');
                     const isMax3dGame = ticket?.gameType?.toLowerCase().includes('max_3d') || ticket?.gameType === 'max_3d' || ticket?.gameType === 'max_3d_pro';
                     const isSplitPlayType = ticket?.playType === 'Max3D+' ||
                       ticket?.playType === 'Max3D Pro' ||
                       ticket?.playType?.includes('+') ||
                       ticket?.playType?.toLowerCase().includes('pro');
                     const shouldSplitRow = isMax3dGame && (isSplitPlayType || itemNumbers.length === 6 || itemNumbers.length === 2);
-                    const showDivider = shouldSplitRow && ((itemNumbers.length === 6 && i === 3) || (itemNumbers.length === 2 && i === 1));
-                    return (
-                      <React.Fragment key={i}>
-                        {showDivider && (
-                          <View style={styles.ticketTextDivider} />
-                        )}
-                        <Text
-                          style={{
-                            fontSize: 16,
-                            color: isWinNum ? '#E51F27' : '#0F2942',
-                            fontWeight: isWinNum ? 'bold' : '500',
-                          }}
-                        >
-                          {n}
-                        </Text>
-                      </React.Fragment>
-                    );
-                  })}
+                    return itemNumbers.map((n: string, i: number) => {
+                      const isWinNum = isMax4d ? isMax4dDigitMatch(item, i) : isMax3d ? isMax3dDigitMatch(item, i) : isThanTai4 ? isThanTai4DigitMatch(item, i) : ((isLode || isKienThiet) ? isLodeBetNumberMatch(n, item) : isNumberMatch(n));
+                      const showDivider = shouldSplitRow && ((itemNumbers.length === 6 && i === 3) || (itemNumbers.length === 2 && i === 1));
+                      return (
+                        <React.Fragment key={i}>
+                          {showDivider && (
+                            <View style={styles.ticketTextDivider} />
+                          )}
+                          <Text
+                            style={{
+                              fontSize: 16,
+                              color: isWinNum ? '#E51F27' : '#0F2942',
+                              fontWeight: isWinNum ? 'bold' : '500',
+                            }}
+                          >
+                            {n}
+                          </Text>
+                        </React.Fragment>
+                      );
+                    });
+                  })()}
                   {item.specialNumbers && item.specialNumbers.map((sNum: string, sIdx: number) => (
                     <View
                       key={`sp-${sIdx}`}
@@ -2303,7 +2545,9 @@ export default function HistoryDetailScreen() {
           data={selectedNumbers}
           keyExtractor={(_, index) => index.toString()}
           renderItem={({ item, index }) => {
-            const isWinningNumber = (isLode || isKienThiet) ? isLodeBetNumberMatch(item) : (isNumberMatch(item) || (ticket?.winningNumbers && ticket.winningNumbers.includes(item)));
+            const isWinningNumber = (isLode || isKienThiet)
+              ? isLodeBetNumberMatch(item, selectedNumbersItem || undefined)
+              : (isNumberMatch(item) || (ticket?.winningNumbers && ticket.winningNumbers.includes(item)));
             return (
               <View style={{
                 paddingVertical: 12,
