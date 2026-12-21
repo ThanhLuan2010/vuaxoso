@@ -175,13 +175,24 @@ export default function GameLayoutBScreen({ route, navigation }: any) {
 
       const totalCost = payload.boards.reduce((sum: number, b: any) => sum + (b.cost || 0), 0);
 
-      const curDraw = (drawCycles && drawCycles.length > 0)
-        ? (drawCycles.find((d: any) => (payload.drawIds || selectedDraws)?.includes(d.id)) || drawCycles[0])
-        : null;
-      const cleanDrawCode = curDraw?.drawCode ? String(curDraw.drawCode).replace(/^#+/, '').trim() : '';
-      const drawDateStr = curDraw 
-        ? (curDraw.dateStr || curDraw.date || (cleanDrawCode ? `Kỳ #${cleanDrawCode}` : ''))
-        : (payload.drawDate || undefined);
+      const rawTargetIds: string[] = Array.isArray(payload.drawIds) && payload.drawIds.length > 0
+        ? payload.drawIds
+        : (selectedDraws.length > 0 ? selectedDraws : []);
+      const drawDetails = rawTargetIds.map((id: string) => {
+        const d = drawCycles.find((c: any) => c.id === id);
+        const code = d?.drawCode ? String(d.drawCode).replace(/^#+/, '').trim() : '';
+        const dateStr = d ? (d.dateStr || d.date || (code ? `Kỳ #${code}` : '')) : (payload.drawDate || '');
+        return { id, code: code ? `#${code}` : '', dateStr };
+      });
+      const firstDraw = drawDetails[0];
+      const curDraw = firstDraw
+        ? null
+        : (drawCycles && drawCycles.length > 0 ? drawCycles[0] : null);
+      const fallbackCode = curDraw?.drawCode ? `#${String(curDraw.drawCode).replace(/^#+/, '').trim()}` : payload.drawCode;
+      const fallbackDate = curDraw ? (curDraw.dateStr || curDraw.date || fallbackCode || '') : (payload.drawDate || undefined);
+
+      const resolvedDrawCode = firstDraw?.code || fallbackCode;
+      const resolvedDrawDate = payload.drawDate || firstDraw?.dateStr || fallbackDate;
 
       addToCart({
         gameId: payload.gameId,
@@ -192,10 +203,13 @@ export default function GameLayoutBScreen({ route, navigation }: any) {
         baseCost: payload.unitAmount || payload.boards[0]?.unitAmount || payload.boards[0]?.cost || 10000,
         unitAmount: payload.unitAmount || payload.boards[0]?.unitAmount,
         multiplier: payload.multiplier || payload.boards[0]?.multiplier,
-        quantity: payload.drawIds ? payload.drawIds.length : 1,
-        drawId: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawId,
-        drawCode: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawCode,
-        drawDate: payload.drawDate || drawDateStr,
+        quantity: rawTargetIds.length > 0 ? rawTargetIds.length : 1,
+        drawId: firstDraw?.id || resolvedDrawCode || payload.drawId,
+        drawCode: resolvedDrawCode,
+        drawDate: resolvedDrawDate,
+        drawIds: rawTargetIds.length > 0 ? rawTargetIds : undefined,
+        drawCodes: drawDetails.length > 0 ? drawDetails.map(d => d.code) : undefined,
+        drawDates: drawDetails.length > 0 ? drawDetails.map(d => d.dateStr) : undefined,
         provinceName: payload.provinceName || route.params?.provinceName,
         boards: payload.boards,
       });
@@ -203,19 +217,30 @@ export default function GameLayoutBScreen({ route, navigation }: any) {
       Toast.show({ type: 'success', text1: 'Thành công', text2: 'Đã thêm vé vào giỏ hàng' });
       isAddingToCart.current = false;
     } else {
-      const curDraw = (drawCycles && drawCycles.length > 0)
-        ? (drawCycles.find((d: any) => (payload.drawIds || selectedDraws)?.includes(d.id)) || drawCycles[0])
-        : null;
-      const cleanDrawCode = curDraw?.drawCode ? String(curDraw.drawCode).replace(/^#+/, '').trim() : '';
-      const drawDateStr = curDraw 
-        ? (curDraw.dateStr || curDraw.date || (cleanDrawCode ? `Kỳ #${cleanDrawCode}` : ''))
-        : (payload.drawDate || undefined);
+      const rawTargetIds: string[] = Array.isArray(payload.drawIds) && payload.drawIds.length > 0
+        ? payload.drawIds
+        : (selectedDraws.length > 0 ? selectedDraws : []);
+      const drawDetails = rawTargetIds.map((id: string) => {
+        const d = drawCycles.find((c: any) => c.id === id);
+        const code = d?.drawCode ? String(d.drawCode).replace(/^#+/, '').trim() : '';
+        const dateStr = d ? (d.dateStr || d.date || (code ? `Kỳ #${code}` : '')) : (payload.drawDate || '');
+        return { id, code: code ? `#${code}` : '', dateStr };
+      });
+      const firstDraw = drawDetails[0];
+      const curDraw = firstDraw
+        ? null
+        : (drawCycles && drawCycles.length > 0 ? drawCycles[0] : null);
+      const fallbackCode = curDraw?.drawCode ? `#${String(curDraw.drawCode).replace(/^#+/, '').trim()}` : payload.drawCode;
+      const fallbackDate = curDraw ? (curDraw.dateStr || curDraw.date || fallbackCode || '') : (payload.drawDate || undefined);
 
       navigation.navigate('GamePayment', {
         ...payload,
-        drawId: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawId,
-        drawCode: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawCode,
-        drawDate: payload.drawDate || drawDateStr,
+        drawIds: rawTargetIds.length > 0 ? rawTargetIds : payload.drawIds,
+        drawCodes: drawDetails.length > 0 ? drawDetails.map(d => d.code) : undefined,
+        drawDates: drawDetails.length > 0 ? drawDetails.map(d => d.dateStr) : undefined,
+        drawId: firstDraw?.id || fallbackCode || payload.drawId,
+        drawCode: firstDraw?.code || fallbackCode,
+        drawDate: payload.drawDate || firstDraw?.dateStr || fallbackDate,
         provinceName: payload.provinceName || route.params?.provinceName,
       });
     }
@@ -332,12 +357,12 @@ export default function GameLayoutBScreen({ route, navigation }: any) {
           id: 'A',
           isTC: false,
           numbers: [slots.join('')],
-          cost: totalCost,
+          cost: singleDrawCost,
           unitAmount: unitAmount,
           multiplier: unitAmount,
         },
       ],
-      cost: totalCost,
+      cost: singleDrawCost,
       totalCost: totalCost,
     });
   };

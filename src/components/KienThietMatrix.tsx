@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppStore } from '../store/useAppStore';
+import { getCutoffFromGames, getDrawTimeFromGames } from '../utils/scheduleUtils';
 
 // Custom circular logos for each province matching screenshot colors
 const ProvinceLogo = () => {
@@ -20,7 +21,13 @@ export default function KienThietMatrix() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const rawSchedule = useAppStore((state) => state.kienThietSchedule);
   const fetchKienThietSchedule = useAppStore((state) => state.fetchKienThietSchedule);
+  const games = useAppStore((state) => state.games);
   const schedule = (rawSchedule && rawSchedule.length > 0) ? rawSchedule : PROVINCE_SCHEDULES;
+
+  const mnCutoff = getCutoffFromGames(games, 'MN', 16, 10);
+  const mtCutoff = getCutoffFromGames(games, 'MT', 17, 10);
+  const mbCutoff = getCutoffFromGames(games, 'MB', 18, 10);
+  const mbDrawTime = getDrawTimeFromGames(games, 'MB', 18, 15);
 
   const [currentVnMinutes, setCurrentVnMinutes] = React.useState(() => {
     const now = new Date();
@@ -98,8 +105,8 @@ export default function KienThietMatrix() {
     );
   };
 
-  // 18h15 auto chuyển sang ngày bán vé kế tiếp của 3 miền
-  const isPast1815 = currentVnMinutes >= 18 * 60 + 15;
+  // Sau giờ xổ Miền Bắc (mặc định 18h15) auto chuyển sang ngày bán vé kế tiếp của 3 miền
+  const isPast1815 = currentVnMinutes >= mbDrawTime.minutes;
 
   return (
     <View style={styles.container}>
@@ -130,10 +137,10 @@ export default function KienThietMatrix() {
         const dateBlocks = getFormattedDateBlocks(actualOffset);
         const isRowToday = actualOffset === 0;
 
-        // 16h10 vé miền nam ngày đó tắt; 17h10 vé miền trung tắt; 18h10 vé miền bắc tắt
-        const isMBClosed = isRowToday && currentVnMinutes >= 18 * 60 + 10;
-        const isMTClosed = isRowToday && currentVnMinutes >= 17 * 60 + 10;
-        const isMNClosed = isRowToday && currentVnMinutes >= 16 * 60 + 10;
+        // Đóng vé từng miền theo giờ chốt cấu hình (mặc định MN 16:10, MT 17:10, MB 18:10)
+        const isMBClosed = isRowToday && currentVnMinutes >= mbCutoff.minutes;
+        const isMTClosed = isRowToday && currentVnMinutes >= mtCutoff.minutes;
+        const isMNClosed = isRowToday && currentVnMinutes >= mnCutoff.minutes;
 
         const effectiveMB = isMBClosed ? [] : (row.mb || []);
         const effectiveMT = isMTClosed ? [] : (row.mt || []);

@@ -22,6 +22,7 @@ import {
   PROVINCE_SCHEDULES,
   ProvinceItem
 } from '../../utils/constants';
+import { getCutoffFromGames } from '../../utils/scheduleUtils';
 import { COLORS } from '../../theme/theme';
 
 // ------------------------------------------------------------
@@ -237,7 +238,14 @@ export default function GameLayoutCScreen({ route, navigation }: any) {
   const [selectedProvinceId, setSelectedProvinceId] = useState<string>(provinceId);
   const currentProvinceName = allProvinces.find((p) => p.id === selectedProvinceId)?.name ?? provinceName;
 
-  const cutoffTimeStr = resolvedRegion === 'MN' ? '16:10' : (resolvedRegion === 'MT' ? '17:10' : '18:10');
+  const games = useAppStore((state) => state.games);
+  const regionCutoff = useMemo(() => {
+    const code = resolvedRegion === 'MN' ? 'MN' : (resolvedRegion === 'MT' ? 'MT' : 'MB');
+    const fbH = code === 'MN' ? 16 : (code === 'MT' ? 17 : 18);
+    return getCutoffFromGames(games, code, fbH, 10);
+  }, [games, resolvedRegion]);
+
+  const cutoffTimeStr = regionCutoff.formatted;
 
   const isPastCutoff = useMemo(() => {
     const now = new Date();
@@ -252,11 +260,8 @@ export default function GameLayoutCScreen({ route, navigation }: any) {
     const isToday = drawDate && (drawDate.includes(todaySlash) || drawDate.includes('Hôm nay'));
     if (!isToday) return false;
 
-    if (resolvedRegion === 'MN') return currentMinutes >= 16 * 60 + 10;
-    if (resolvedRegion === 'MT') return currentMinutes >= 17 * 60 + 10;
-    if (resolvedRegion === 'MB') return currentMinutes >= 18 * 60 + 10;
-    return false;
-  }, [drawDate, resolvedRegion]);
+    return currentMinutes >= regionCutoff.minutes;
+  }, [drawDate, regionCutoff]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTickets, setSelectedTickets] = useState<Record<string, number>>({});

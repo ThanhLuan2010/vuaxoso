@@ -49,13 +49,24 @@ export default function KenoGameLayout({ route, navigation }: any) {
 
       const totalCost = payload.boards.reduce((sum: number, b: any) => sum + (b.cost || 0), 0);
 
-      const curDraw = (drawCycles && drawCycles.length > 0)
-        ? (drawCycles.find((d: any) => (payload.drawIds || selectedDraws)?.includes(d.id)) || drawCycles[0])
-        : null;
-      const cleanDrawCode = curDraw?.drawCode ? String(curDraw.drawCode).replace(/^#+/, '').trim() : '';
-      const drawDateStr = curDraw 
-        ? (curDraw.dateStr || curDraw.date || (cleanDrawCode ? `Kỳ #${cleanDrawCode}` : ''))
-        : (payload.drawDate || undefined);
+      const rawTargetIds: string[] = Array.isArray(payload.drawIds) && payload.drawIds.length > 0
+        ? payload.drawIds
+        : (selectedDraws.length > 0 ? selectedDraws : []);
+      const drawDetails = rawTargetIds.map((id: string) => {
+        const d = drawCycles.find((c: any) => c.id === id);
+        const code = d?.drawCode ? String(d.drawCode).replace(/^#+/, '').trim() : '';
+        const dateStr = d ? (d.dateStr || d.date || (code ? `Kỳ #${code}` : '')) : (payload.drawDate || '');
+        return { id, code: code ? `#${code}` : '', dateStr };
+      });
+      const firstDraw = drawDetails[0];
+      const curDraw = firstDraw
+        ? null
+        : (drawCycles && drawCycles.length > 0 ? drawCycles[0] : null);
+      const fallbackCode = curDraw?.drawCode ? `#${String(curDraw.drawCode).replace(/^#+/, '').trim()}` : payload.drawCode;
+      const fallbackDate = curDraw ? (curDraw.dateStr || curDraw.date || fallbackCode || '') : (payload.drawDate || undefined);
+
+      const resolvedDrawCode = firstDraw?.code || fallbackCode;
+      const resolvedDrawDate = payload.drawDate || firstDraw?.dateStr || fallbackDate;
 
       addToCart({
         gameId: payload.gameId,
@@ -64,10 +75,13 @@ export default function KenoGameLayout({ route, navigation }: any) {
         numbers: allNumbers,
         cost: totalCost,
         baseCost: payload.boards[0]?.cost || 10000,
-        quantity: payload.drawIds ? payload.drawIds.length : 1,
-        drawId: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawId,
-        drawCode: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawCode,
-        drawDate: payload.drawDate || drawDateStr,
+        quantity: rawTargetIds.length > 0 ? rawTargetIds.length : 1,
+        drawId: firstDraw?.id || resolvedDrawCode || payload.drawId,
+        drawCode: resolvedDrawCode,
+        drawDate: resolvedDrawDate,
+        drawIds: rawTargetIds.length > 0 ? rawTargetIds : undefined,
+        drawCodes: drawDetails.length > 0 ? drawDetails.map(d => d.code) : undefined,
+        drawDates: drawDetails.length > 0 ? drawDetails.map(d => d.dateStr) : undefined,
         provinceName: payload.provinceName || route.params?.provinceName,
         boards: payload.boards, // Quan trọng: lưu lại danh sách boards gốc để checkout bóc tách lại
       });
@@ -75,19 +89,30 @@ export default function KenoGameLayout({ route, navigation }: any) {
       Toast.show({ type: 'success', text1: 'Thành công', text2: 'Đã thêm vé vào giỏ hàng' });
       isAddingToCart.current = false;
     } else {
-      const curDraw = (drawCycles && drawCycles.length > 0)
-        ? (drawCycles.find((d: any) => (payload.drawIds || selectedDraws)?.includes(d.id)) || drawCycles[0])
-        : null;
-      const cleanDrawCode = curDraw?.drawCode ? String(curDraw.drawCode).replace(/^#+/, '').trim() : '';
-      const drawDateStr = curDraw 
-        ? (curDraw.dateStr || curDraw.date || (cleanDrawCode ? `Kỳ #${cleanDrawCode}` : ''))
-        : (payload.drawDate || undefined);
+      const rawTargetIds: string[] = Array.isArray(payload.drawIds) && payload.drawIds.length > 0
+        ? payload.drawIds
+        : (selectedDraws.length > 0 ? selectedDraws : []);
+      const drawDetails = rawTargetIds.map((id: string) => {
+        const d = drawCycles.find((c: any) => c.id === id);
+        const code = d?.drawCode ? String(d.drawCode).replace(/^#+/, '').trim() : '';
+        const dateStr = d ? (d.dateStr || d.date || (code ? `Kỳ #${code}` : '')) : (payload.drawDate || '');
+        return { id, code: code ? `#${code}` : '', dateStr };
+      });
+      const firstDraw = drawDetails[0];
+      const curDraw = firstDraw
+        ? null
+        : (drawCycles && drawCycles.length > 0 ? drawCycles[0] : null);
+      const fallbackCode = curDraw?.drawCode ? `#${String(curDraw.drawCode).replace(/^#+/, '').trim()}` : payload.drawCode;
+      const fallbackDate = curDraw ? (curDraw.dateStr || curDraw.date || fallbackCode || '') : (payload.drawDate || undefined);
 
       navigation.navigate('GamePayment', {
         ...payload,
-        drawId: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawId,
-        drawCode: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawCode,
-        drawDate: payload.drawDate || drawDateStr,
+        drawIds: rawTargetIds.length > 0 ? rawTargetIds : payload.drawIds,
+        drawCodes: drawDetails.length > 0 ? drawDetails.map(d => d.code) : undefined,
+        drawDates: drawDetails.length > 0 ? drawDetails.map(d => d.dateStr) : undefined,
+        drawId: firstDraw?.id || fallbackCode || payload.drawId,
+        drawCode: firstDraw?.code || fallbackCode,
+        drawDate: payload.drawDate || firstDraw?.dateStr || fallbackDate,
         provinceName: payload.provinceName || route.params?.provinceName,
       });
     }
@@ -134,12 +159,13 @@ export default function KenoGameLayout({ route, navigation }: any) {
   };
 
   // CL - LN State
-  const [clLnBoards, setClLnBoards] = useState<Array<{ id: string; type: 'ln' | 'cl'; selection: string | null }>>([
-    { id: 'A', type: 'ln', selection: null },
-    { id: 'B', type: 'ln', selection: null },
-    { id: 'C', type: 'cl', selection: null },
-    { id: 'D', type: 'cl', selection: null },
+  const [clLnBoards, setClLnBoards] = useState<Array<{ id: string; type: 'ln' | 'cl'; selection: string | null; multiplier?: number }>>([
+    { id: 'A', type: 'ln', selection: null, multiplier: 10000 },
+    { id: 'B', type: 'ln', selection: null, multiplier: 10000 },
+    { id: 'C', type: 'cl', selection: null, multiplier: 10000 },
+    { id: 'D', type: 'cl', selection: null, multiplier: 10000 },
   ]);
+  const [activeClLnBoardId, setActiveClLnBoardId] = useState<string | null>(null);
 
   // Draw Cycles State
   const [isDrawPickerVisible, setIsDrawPickerVisible] = useState(false);
@@ -349,18 +375,22 @@ export default function KenoGameLayout({ route, navigation }: any) {
     }
 
     const drawCount = selectedDraws.length || 1;
-    const totalCost = activeBoards.reduce((sum, b) => sum + ((b.multiplier || 10000) * drawCount), 0);
+    const perDrawCost = activeBoards.reduce((sum, b) => sum + (b.multiplier || 10000), 0);
+    const totalCost = perDrawCost * drawCount;
 
     processCheckout({
       gameId: 'keno',
       gameName: 'KENO',
-      playType: `Bậc ${kenoBac} (${drawCount} kỳ)`,
+      playType: `Bậc ${kenoBac}`,
       drawIds: selectedDraws,
       boards: activeBoards.map(board => ({
         id: board.id,
         isTC: false,
         numbers: board.numbers,
-        cost: (board.multiplier || 10000) * drawCount
+        cost: board.multiplier || 10000,
+        baseCost: board.multiplier || 10000,
+        unitAmount: board.multiplier || 10000,
+        multiplier: board.multiplier || 10000,
       })),
       totalCost
     });
@@ -425,7 +455,7 @@ export default function KenoGameLayout({ route, navigation }: any) {
     processCheckout({
       gameId: 'bao_keno',
       gameName: 'KENO',
-      playType: `Bao ${baoType} - Bậc ${baoBac} (${drawCount} kỳ)`,
+      playType: `Bao ${baoType} - Bậc ${baoBac}`,
       drawIds: selectedDraws,
       boards: [
         {
@@ -476,7 +506,7 @@ export default function KenoGameLayout({ route, navigation }: any) {
     }
     const nextId = String.fromCharCode(65 + clLnBoards.length); // A, B, C, D -> E -> F
     const type = clLnBoards.length % 2 === 0 ? 'ln' : 'cl';
-    setClLnBoards((prev) => [...prev, { id: nextId, type, selection: null }]);
+    setClLnBoards((prev) => [...prev, { id: nextId, type, selection: null, multiplier: 10000 }]);
   };
 
   const handleClLnCheckout = () => {
@@ -487,19 +517,26 @@ export default function KenoGameLayout({ route, navigation }: any) {
     }
 
     const drawCount = selectedDraws.length || 1;
-    const totalCost = activeBoards.length * 10000 * drawCount;
+    const perDrawCost = activeBoards.reduce((sum, b) => sum + (b.multiplier || 10000), 0);
+    const totalCost = perDrawCost * drawCount;
 
     processCheckout({
       gameId: 'clln_keno',
       gameName: 'KENO - CL/LN',
-      playType: `Chẵn Lẻ / Lớn Nhỏ (${drawCount} kỳ)`,
+      playType: 'Chẵn Lẻ / Lớn Nhỏ',
       drawIds: selectedDraws,
-      boards: activeBoards.map(board => ({
-        id: board.id,
-        isTC: false,
-        numbers: [board.selection!],
-        cost: 10000 * drawCount
-      })),
+      boards: activeBoards.map(board => {
+        const boardAmount = board.multiplier || 10000;
+        return {
+          id: board.id,
+          isTC: false,
+          numbers: [board.selection!],
+          cost: boardAmount,
+          baseCost: boardAmount,
+          unitAmount: boardAmount,
+          multiplier: boardAmount,
+        };
+      }),
       totalCost
     });
   };
@@ -721,6 +758,7 @@ export default function KenoGameLayout({ route, navigation }: any) {
                       <TouchableOpacity
                         style={styles.pricePill}
                         onPress={() => {
+                          setActiveClLnBoardId(null);
                           setActiveKenoBoardId(board.id);
                           setIsLotoMultiplierModalVisible(true);
                         }}
@@ -808,7 +846,7 @@ export default function KenoGameLayout({ route, navigation }: any) {
             <View style={styles.drawInfoBarContainer}>
               <TouchableOpacity style={styles.drawBox} onPress={handleOpenDrawPicker}>
                 <Text style={styles.drawLabel}>Kỳ quay:</Text>
-                <Text style={styles.drawCycleRed}>{(drawCycles.find(d => selectedDraws.includes(d.id)) || drawCycles[0])?.drawCode || 'Đang tải...'} - ${(drawCycles.find(d => selectedDraws.includes(d.id)) || drawCycles[0])?.dateStr}</Text>
+                <Text style={styles.drawCycleRed}>{(drawCycles.find(d => selectedDraws.includes(d.id)) || drawCycles[0])?.drawCode || 'Đang tải...'} - {(drawCycles.find(d => selectedDraws.includes(d.id)) || drawCycles[0])?.dateStr}</Text>
                 <Text style={styles.drawTime}>
                   {selectedDraws.length > 1 ? `+${selectedDraws.length - 1} kỳ` : `${formatTime(countdown)} ▼`}
                 </Text>
@@ -876,6 +914,7 @@ export default function KenoGameLayout({ route, navigation }: any) {
                   <TouchableOpacity
                     style={styles.pricePill}
                     onPress={() => {
+                      setActiveClLnBoardId(null);
                       setActiveKenoBoardId('BAO');
                       setIsLotoMultiplierModalVisible(true);
                     }}
@@ -942,7 +981,7 @@ export default function KenoGameLayout({ route, navigation }: any) {
             <View style={styles.drawInfoBarContainer}>
               <TouchableOpacity style={styles.drawBox} onPress={handleOpenDrawPicker}>
                 <Text style={styles.drawLabel}>Kỳ quay:</Text>
-                <Text style={styles.drawCycleRed}>{(drawCycles.find(d => selectedDraws.includes(d.id)) || drawCycles[0])?.drawCode || 'Đang tải...'} - ${(drawCycles.find(d => selectedDraws.includes(d.id)) || drawCycles[0])?.dateStr}</Text>
+                <Text style={styles.drawCycleRed}>{(drawCycles.find(d => selectedDraws.includes(d.id)) || drawCycles[0])?.drawCode || 'Đang tải...'} - {(drawCycles.find(d => selectedDraws.includes(d.id)) || drawCycles[0])?.dateStr}</Text>
                 <Text style={styles.drawTime}>
                   {selectedDraws.length > 1 ? `+${selectedDraws.length - 1} kỳ` : `${formatTime(countdown)} ▼`}
                 </Text>
@@ -1083,9 +1122,18 @@ export default function KenoGameLayout({ route, navigation }: any) {
                           <RefreshCw size={14} color="#FFFFFF" />
                         </TouchableOpacity>
                       )}
-                      <View style={styles.pricePill}>
-                        <Text style={styles.pricePillText}>10K</Text>
-                      </View>
+                      <TouchableOpacity
+                        style={styles.pricePill}
+                        onPress={() => {
+                          setActiveKenoBoardId(null);
+                          setActiveClLnBoardId(board.id);
+                          setIsLotoMultiplierModalVisible(true);
+                        }}
+                      >
+                        <Text style={styles.pricePillText}>
+                          {((board.multiplier || 10000) / 1000).toString()}K
+                        </Text>
+                      </TouchableOpacity>
                     </View>
                   </View>
                 );
@@ -1259,7 +1307,10 @@ export default function KenoGameLayout({ route, navigation }: any) {
               <View style={styles.totalRow}>
                 <Text style={styles.totalLabel}>Tạm tính:</Text>
                 <Text style={styles.totalValue}>
-                  {(clLnBoards.filter((b) => b.selection !== null).length * 10000).toLocaleString('vi-VN')} VNĐ
+                  {(clLnBoards
+                    .filter((b) => b.selection !== null)
+                    .reduce((sum, b) => sum + (b.multiplier || 10000), 0) * (selectedDraws.length || 1)
+                  ).toLocaleString('vi-VN')} VNĐ
                 </Text>
               </View>
 
@@ -1504,7 +1555,7 @@ export default function KenoGameLayout({ route, navigation }: any) {
               {/* Header */}
               <View style={{ backgroundColor: '#0084FA', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, paddingHorizontal: 16 }}>
                 <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' }}>Chọn mệnh giá</Text>
-                <TouchableOpacity onPress={() => setIsLotoMultiplierModalVisible(false)}>
+                <TouchableOpacity onPress={() => { setActiveClLnBoardId(null); setIsLotoMultiplierModalVisible(false); }}>
                   <X size={20} color="#FFFFFF" />
                 </TouchableOpacity>
               </View>
@@ -1513,7 +1564,10 @@ export default function KenoGameLayout({ route, navigation }: any) {
               <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
                 {[10000, 20000, 30000, 40000, 50000].map((val) => {
                   let isSelected = false;
-                  if (activeKenoBoardId === 'BAO') {
+                  if (activeClLnBoardId !== null) {
+                    const cb = clLnBoards.find((b) => b.id === activeClLnBoardId);
+                    isSelected = (cb?.multiplier || 10000) === val;
+                  } else if (activeKenoBoardId === 'BAO') {
                     isSelected = baoMultiplier === val;
                   } else if (activeKenoBoardId !== null) {
                     const kb = kenoBoards.find((b) => b.id === activeKenoBoardId);
@@ -1531,7 +1585,10 @@ export default function KenoGameLayout({ route, navigation }: any) {
                         borderBottomColor: '#F2F4F7'
                       }}
                       onPress={() => {
-                        if (activeKenoBoardId === 'BAO') {
+                        if (activeClLnBoardId !== null) {
+                          setClLnBoards(clLnBoards.map(b => b.id === activeClLnBoardId ? { ...b, multiplier: val } : b));
+                          setActiveClLnBoardId(null);
+                        } else if (activeKenoBoardId === 'BAO') {
                           setBaoMultiplier(val);
                         } else if (activeKenoBoardId !== null) {
                           setKenoBoards(kenoBoards.map(b => b.id === activeKenoBoardId ? { ...b, multiplier: val } : b));

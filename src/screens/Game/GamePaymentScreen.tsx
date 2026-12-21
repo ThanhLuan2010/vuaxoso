@@ -5,6 +5,7 @@ import Toast from 'react-native-toast-message';
 import { ArrowLeft, ChevronDown, ChevronUp, Info, Check, X } from 'lucide-react-native';
 import { COLORS, TYPOGRAPHY, SHADOWS } from '../../theme/theme';
 import { useAppStore } from '../../store/useAppStore';
+import { getCutoffFromGames, getSecondCutoffFromGames } from '../../utils/scheduleUtils';
 import api from '../../services/api';
 import { Platform } from 'react-native';
 
@@ -14,16 +15,23 @@ type PaymentMethod = 'wallet' | 'momo' | 'viettel' | 'qr';
 
 export default function GamePaymentScreen({ route, navigation }: any) {
   const isCartCheckout = !!route.params?.isCartCheckout;
-  const { gameId, gameName, playType, boards = [], drawIds, drawDate } = route.params || {};
+  const { gameId, gameName, playType, boards = [], drawIds, drawCodes, drawDates, drawDate } = route.params || {};
   const insets = useSafeAreaInsets();
 
   // App store states & actions
-  const { user, fetchProfile, cart, checkout } = useAppStore();
+  const { user, fetchProfile, cart, checkout, games } = useAppStore();
+  const vietlottCutoff = getCutoffFromGames(games, 'mega_645', 17, 20).formatted;
+  const lotto535Cutoff1 = getCutoffFromGames(games, 'lotto_535', 12, 0).formatted;
+  const lotto535Cutoff2 = getSecondCutoffFromGames(games, 'lotto_535', 20, 0).formatted;
+  const mnCutoffText = getCutoffFromGames(games, 'MN', 16, 10).formatted;
+  const mtCutoffText = getCutoffFromGames(games, 'MT', 17, 10).formatted;
+  const mbCutoffText = getCutoffFromGames(games, 'MB', 18, 10).formatted;
 
+  const cartOrderCount = cart.reduce((acc, item) => acc + (Array.isArray(item.drawIds) && item.drawIds.length > 0 ? item.drawIds.length : 1), 0);
   const cartTotal = cart.reduce((acc, item) => acc + (item.cost * (item.quantity || 1)), 0);
   const totalCost = isCartCheckout ? cartTotal : (route.params?.totalCost ?? route.params?.cost ?? 0);
   const displayGameName = isCartCheckout ? 'GIỎ HÀNG' : (gameName || '');
-  const displayPlayType = isCartCheckout ? `${cart.length} vé` : (playType || '');
+  const displayPlayType = isCartCheckout ? `${cartOrderCount} vé` : (playType || '');
 
   // Selected payment method
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('wallet');
@@ -81,15 +89,18 @@ export default function GamePaymentScreen({ route, navigation }: any) {
 
       // If drawIds is passed (Matrix/Keno games), create an order for each draw
       // If drawDate is passed (KienThiet games), just pass drawId as drawDate for now, or fetch active draw
-      const targetDrawIds = drawIds && drawIds.length > 0 ? drawIds : [drawDate || 'DUMMY_DRAW_ID'];
+      const targetDrawIds = Array.isArray(drawIds) && drawIds.length > 0 ? drawIds : [drawDate || 'DUMMY_DRAW_ID'];
+      const cleanOrderPlayType = (targetDrawIds.length > 1 && typeof playType === 'string')
+        ? (playType.replace(/\s*\(\d+\s*kỳ\)\s*$/i, '').trim() || playType)
+        : playType;
 
-      const ordersPayload = targetDrawIds.map((drawId: string) => ({
+      const ordersPayload = targetDrawIds.map((drawId: string, idx: number) => ({
         gameType: gameId,
-        playType: playType,
+        playType: cleanOrderPlayType,
         drawId: drawId,
-        drawCode: route.params?.drawCode,
+        drawCode: (Array.isArray(drawCodes) && drawCodes[idx]) ? drawCodes[idx] : route.params?.drawCode,
         provinceName: route.params?.provinceName,
-        drawDate: drawDate,
+        drawDate: (Array.isArray(drawDates) && drawDates[idx]) ? drawDates[idx] : drawDate,
         items: itemsPayload
       }));
 
@@ -283,11 +294,11 @@ export default function GamePaymentScreen({ route, navigation }: any) {
         {/* Warning Note */}
         <View style={styles.warningContainer}>
           <Text style={styles.warningTitle}>Thời gian chốt vé tự động của ngày:</Text>
-          <Text style={styles.warningText}>1. Vé số Vietlott và Điện toán thủ đô: trước 17:20 ngày quay thưởng.</Text>
-          <Text style={styles.warningText}>2. Sản phẩm Lotto 5/35 có 2 kỳ quay/ngày: trước 12h00 và 20h00 của kỳ quay thưởng.</Text>
-          <Text style={styles.warningText}>3. Xổ số kiến thiết Miền Nam: trước 16:10 ngày quay thưởng.</Text>
-          <Text style={styles.warningText}>4. Xổ số kiến thiết Miền Trung: trước 17:10 ngày quay thưởng.</Text>
-          <Text style={styles.warningText}>5. Xổ số kiến thiết Miền Bắc: trước 18:10 ngày quay thưởng.</Text>
+          <Text style={styles.warningText}>1. Vé số Vietlott và Điện toán thủ đô: trước {vietlottCutoff} ngày quay thưởng.</Text>
+          <Text style={styles.warningText}>2. Sản phẩm Lotto 5/35 có 2 kỳ quay/ngày: trước {lotto535Cutoff1} và {lotto535Cutoff2} của kỳ quay thưởng.</Text>
+          <Text style={styles.warningText}>3. Xổ số kiến thiết Miền Nam: trước {mnCutoffText} ngày quay thưởng.</Text>
+          <Text style={styles.warningText}>4. Xổ số kiến thiết Miền Trung: trước {mtCutoffText} ngày quay thưởng.</Text>
+          <Text style={styles.warningText}>5. Xổ số kiến thiết Miền Bắc: trước {mbCutoffText} ngày quay thưởng.</Text>
           <Text style={[styles.warningText, { marginTop: 8, fontStyle: 'italic', fontWeight: 'bold' }]}>CSKH chỉ tiếp nhận và xử lý các báo lỗi được gửi trong thời gian trên.</Text>
           <Text style={[styles.warningText, { marginTop: 4, color: '#E51F27', fontWeight: 'bold' }]}>⚠️ Sau thời gian trên, thông tin trên vé vật lý và ảnh vé trong lịch sử mua vé được xem là chính xác và là căn cứ duy nhất để xác định kết quả trúng thưởng.</Text>
         </View>

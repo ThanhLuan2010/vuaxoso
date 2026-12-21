@@ -142,3 +142,5 @@
 22682	32354	1797601219735718372	rnsvg_autolinked_build/CMakeFiles/react_codegen_rnsvg.dir/Users/luannguyen/Documents/git/vuaxoso/node_modules/react-native-svg/android/build/generated/source/codegen/jni/react/renderer/components/rnsvg/Props.cpp.o	21fab87efccc1e18
 32354	32420	1797601219821769133	/Users/luannguyen/Documents/git/vuaxoso/android/app/build/intermediates/cxx/RelWithDebInfo/305554i6/obj/x86_64/libreact_codegen_rnsvg.so	6c9728901d647d41
 32420	32498	1797601219894508342	/Users/luannguyen/Documents/git/vuaxoso/android/app/build/intermediates/cxx/RelWithDebInfo/305554i6/obj/x86_64/libappmodules.so	1eb0b31c61187dcc
+1	18	0	/Users/luannguyen/Documents/git/vuaxoso/android/app/.cxx/RelWithDebInfo/305554i6/x86_64/CMakeFiles/cmake.verify_globs	8c6a868693adfd18
+0	13	0	/Users/luannguyen/Documents/git/vuaxoso/android/app/.cxx/RelWithDebInfo/305554i6/x86_64/CMakeFiles/cmake.verify_globs	8c6a868693adfd18

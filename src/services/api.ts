@@ -9,12 +9,12 @@ const MAIN_API_URL = 'https://api-vuaxoso.vipmarts.com/api';
 // Android Emulator requires 10.0.2.2 instead of localhost
 const LOCAL_DOMAIN = Platform.OS === 'android' ? 'http://10.0.2.2:5001' : 'http://localhost:5001';
 const LOCAL_API_URL = `${LOCAL_DOMAIN}/api`;
-// export const DOMAIN_URL = LOCAL_DOMAIN;
-export const DOMAIN_URL = 'https://api-vuaxoso.vipmarts.com';
+export const DOMAIN_URL = LOCAL_DOMAIN;
+// export const DOMAIN_URL = 'https://api-vuaxoso.vipmarts.com';
 
 const api = axios.create({
-  // baseURL: LOCAL_API_URL,
-  baseURL: MAIN_API_URL,
+  baseURL: LOCAL_API_URL,
+  // baseURL: MAIN_API_URL,
   headers: {
     'Content-Type': 'application/json',
   },

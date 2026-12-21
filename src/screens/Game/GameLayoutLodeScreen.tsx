@@ -19,6 +19,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../services/api';
 import { useAppStore } from '../../store/useAppStore';
+import { getCutoffFromGames } from '../../utils/scheduleUtils';
 import { BORDER_RADIUS, COLORS, SHADOWS, SPACING, TYPOGRAPHY } from '../../theme/theme';
 
 type Region = 'mn' | 'mt' | 'mb';
@@ -461,6 +462,8 @@ export default function GameLayoutLodeScreen({ route, navigation }: any) {
 
   // Tính danh sách các kỳ quay trong tương lai (từ CMS / API và lịch quay định kỳ)
   // CHỈ CHO PHÉP CHỌN CÁC KỲ QUAY TRONG TƯƠNG LAI
+  const storeGames = useAppStore((state) => state.games);
+
   const availableDrawDates = useMemo(() => {
     const now = new Date();
     const nowMs = now.getTime();
@@ -468,12 +471,10 @@ export default function GameLayoutLodeScreen({ route, navigation }: any) {
     const [hours, minutes] = todayVn.timeStr.split(':').map(Number);
     const currentMinutes = hours * 60 + minutes;
 
-    let cutoffMinutes = 18 * 60 + 10; // MB: 18:10
-    if (region === 'mn') {
-      cutoffMinutes = 16 * 60 + 10; // MN: 16:10
-    } else if (region === 'mt') {
-      cutoffMinutes = 17 * 60 + 10; // MT: 17:10
-    }
+    const regionCode = region === 'mn' ? 'MN' : (region === 'mt' ? 'MT' : 'MB');
+    const fallbackH = region === 'mn' ? 16 : (region === 'mt' ? 17 : 18);
+    const cutoffObj = getCutoffFromGames(storeGames, regionCode, fallbackH, 10);
+    const cutoffMinutes = cutoffObj.minutes;
 
     const isTodayPastCutoff = currentMinutes >= cutoffMinutes;
     const tomorrowVn = getVnDateDetails(new Date(nowMs + 24 * 60 * 60 * 1000));
@@ -596,7 +597,7 @@ export default function GameLayoutLodeScreen({ route, navigation }: any) {
           drawId: formattedDate,
           drawCode: '',
           closeTimeMs: targetDate.getTime(),
-          closeTimeStr: region === 'mn' ? '16:10' : (region === 'mt' ? '17:10' : '18:10'),
+          closeTimeStr: cutoffObj.formatted,
           targetDay,
           targetDate,
           dayName,
@@ -619,7 +620,7 @@ export default function GameLayoutLodeScreen({ route, navigation }: any) {
     options.sort((a, b) => a.closeTimeMs - b.closeTimeMs);
 
     return options;
-  }, [region, activeDraws, allProvinces, tick]);
+  }, [region, activeDraws, allProvinces, tick, storeGames]);
 
   const targetDateInfo = useMemo(() => {
     if (availableDrawDates.length === 0) {

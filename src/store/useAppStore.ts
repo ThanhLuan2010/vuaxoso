@@ -20,6 +20,9 @@ export interface GameModel {
   badge?: string;
   subtext?: string;
   drawDurationMinutes?: number;
+  cronExpression?: string;
+  cutoffTime?: string;
+  secondCutoffTime?: string;
   isActive?: boolean;
 }
 
@@ -47,6 +50,9 @@ export interface CartItem {
   drawDate?: string;
   drawId?: string;
   drawCode?: string;
+  drawIds?: string[];
+  drawCodes?: string[];
+  drawDates?: string[];
   winAmount?: number;
   region?: string;
   provinceId?: string;
@@ -409,17 +415,24 @@ export const useAppStore = create<AppState>()(
 
         try {
           // Chuẩn bị toàn bộ danh sách vé trong giỏ hàng để gửi 1 lần (Batch Checkout)
-          const ordersPayload = cart.map((item) => {
-            let itemBoards: any[] = [];
-            const itemPlayType = item.playType || item.subCategory || item.category || 'Cơ bản';
+          // Với các mục có nhiều kỳ (drawIds.length > 1): tách mỗi kỳ thành 1 vé riêng biệt với giá của 1 kỳ
+          const ordersPayload: any[] = [];
+          cart.forEach((item) => {
+            const rawPlayType = item.playType || item.subCategory || item.category || 'Cơ bản';
+            const multiDrawIds = Array.isArray(item.drawIds) ? item.drawIds.filter(Boolean) : [];
+            const isMultiDraw = multiDrawIds.length > 0;
+            const itemPlayType = multiDrawIds.length > 1
+              ? rawPlayType.replace(/\s*\(\d+\s*kỳ\)\s*$/i, '').trim() || rawPlayType
+              : rawPlayType;
 
+            let itemBoards: any[] = [];
             if (item.boards && item.boards.length > 0) {
               itemBoards = item.boards.map((b: any, bIdx: number) => ({
                 id: b.id || String.fromCharCode(65 + bIdx),
                 playType: itemPlayType,
                 numbers: Array.isArray(b.numbers) ? b.numbers : [b.numbers],
                 specialNumbers: b.specialNumbers,
-                cost: (b.cost || 10000) * (item.quantity || 1),
+                cost: isMultiDraw ? (b.cost || 10000) : ((b.cost || 10000) * (item.quantity || 1)),
                 baseCost: b.baseCost || b.cost || 10000,
                 unitAmount: b.unitAmount || b.cost || 10000,
                 multiplier: b.multiplier || 10000,
@@ -430,26 +443,40 @@ export const useAppStore = create<AppState>()(
                 playType: itemPlayType,
                 numbers: Array.isArray(item.numbers) ? item.numbers : [item.numbers],
                 specialNumbers: item.specialNumbers,
-                cost: (item.cost || 10000) * (item.quantity || 1),
+                cost: isMultiDraw ? (item.cost || 10000) : ((item.cost || 10000) * (item.quantity || 1)),
                 baseCost: item.baseCost || item.cost || 10000,
                 unitAmount: item.unitAmount || item.baseCost || item.cost || 10000,
                 multiplier: item.multiplier || 10000,
               }];
             }
 
-            const targetGameType = item.gameId === 'xoso_3mien' 
+            const targetGameType = item.gameId === 'xoso_3mien'
               ? (item.region ? item.region.toUpperCase() : 'MB')
               : item.gameId;
 
-            return {
-              gameType: targetGameType,
-              playType: itemPlayType,
-              drawId: item.drawId || 'DUMMY_DRAW_ID',
-              drawCode: item.drawCode,
-              provinceName: item.provinceName,
-              drawDate: item.drawDate,
-              items: itemBoards
-            };
+            if (isMultiDraw) {
+              multiDrawIds.forEach((dId, idx) => {
+                ordersPayload.push({
+                  gameType: targetGameType,
+                  playType: itemPlayType,
+                  drawId: dId,
+                  drawCode: item.drawCodes?.[idx] || item.drawCode,
+                  provinceName: item.provinceName,
+                  drawDate: item.drawDates?.[idx] || item.drawDate,
+                  items: itemBoards
+                });
+              });
+            } else {
+              ordersPayload.push({
+                gameType: targetGameType,
+                playType: itemPlayType,
+                drawId: item.drawId || 'DUMMY_DRAW_ID',
+                drawCode: item.drawCode,
+                provinceName: item.provinceName,
+                drawDate: item.drawDate,
+                items: itemBoards
+              });
+            }
           });
 
           // Gửi toàn bộ danh sách vé trong 1 request duy nhất cực nhanh

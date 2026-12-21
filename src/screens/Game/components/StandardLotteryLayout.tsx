@@ -70,13 +70,24 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
 
       const totalCost = payload.boards.reduce((sum: number, b: any) => sum + (b.cost || 0), 0);
 
-      const curDraw = (drawCycles && drawCycles.length > 0)
-        ? (drawCycles.find((d: any) => (payload.drawIds || selectedDraws)?.includes(d.id)) || drawCycles[0])
-        : null;
-      const cleanDrawCode = curDraw?.drawCode ? String(curDraw.drawCode).replace(/^#+/, '').trim() : '';
-      const drawDateStr = curDraw 
-        ? (curDraw.dateStr || curDraw.date || (cleanDrawCode ? `Kỳ #${cleanDrawCode}` : ''))
-        : (payload.drawDate || undefined);
+      const rawTargetIds: string[] = Array.isArray(payload.drawIds) && payload.drawIds.length > 0
+        ? payload.drawIds
+        : (selectedDraws.length > 0 ? selectedDraws : []);
+      const drawDetails = rawTargetIds.map((id: string) => {
+        const d = drawCycles.find((c: any) => c.id === id);
+        const code = d?.drawCode ? String(d.drawCode).replace(/^#+/, '').trim() : '';
+        const dateStr = d ? (d.dateStr || d.date || (code ? `Kỳ #${code}` : '')) : (payload.drawDate || '');
+        return { id, code: code ? `#${code}` : '', dateStr };
+      });
+      const firstDraw = drawDetails[0];
+      const curDraw = firstDraw
+        ? null
+        : (drawCycles && drawCycles.length > 0 ? drawCycles[0] : null);
+      const fallbackCode = curDraw?.drawCode ? `#${String(curDraw.drawCode).replace(/^#+/, '').trim()}` : payload.drawCode;
+      const fallbackDate = curDraw ? (curDraw.dateStr || curDraw.date || fallbackCode || '') : (payload.drawDate || undefined);
+
+      const resolvedDrawCode = firstDraw?.code || fallbackCode;
+      const resolvedDrawDate = payload.drawDate || firstDraw?.dateStr || fallbackDate;
 
       addToCart({
         gameId: payload.gameId,
@@ -85,10 +96,13 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
         numbers: allNumbers,
         cost: totalCost,
         baseCost: payload.boards[0]?.cost || 10000,
-        quantity: payload.drawIds ? payload.drawIds.length : 1,
-        drawId: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawId,
-        drawCode: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawCode,
-        drawDate: payload.drawDate || drawDateStr,
+        quantity: rawTargetIds.length > 0 ? rawTargetIds.length : 1,
+        drawId: firstDraw?.id || resolvedDrawCode || payload.drawId,
+        drawCode: resolvedDrawCode,
+        drawDate: resolvedDrawDate,
+        drawIds: rawTargetIds.length > 0 ? rawTargetIds : undefined,
+        drawCodes: drawDetails.length > 0 ? drawDetails.map(d => d.code) : undefined,
+        drawDates: drawDetails.length > 0 ? drawDetails.map(d => d.dateStr) : undefined,
         provinceName: payload.provinceName || route.params?.provinceName,
         boards: payload.boards, // Quan trọng: lưu lại danh sách boards gốc để checkout bóc tách lại
       });
@@ -96,19 +110,30 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
       Toast.show({ type: 'success', text1: 'Thành công', text2: 'Đã thêm vé vào giỏ hàng' });
       isAddingToCart.current = false;
     } else {
-      const curDraw = (drawCycles && drawCycles.length > 0)
-        ? (drawCycles.find((d: any) => (payload.drawIds || selectedDraws)?.includes(d.id)) || drawCycles[0])
-        : null;
-      const cleanDrawCode = curDraw?.drawCode ? String(curDraw.drawCode).replace(/^#+/, '').trim() : '';
-      const drawDateStr = curDraw 
-        ? (curDraw.dateStr || curDraw.date || (cleanDrawCode ? `Kỳ #${cleanDrawCode}` : ''))
-        : (payload.drawDate || undefined);
+      const rawTargetIds: string[] = Array.isArray(payload.drawIds) && payload.drawIds.length > 0
+        ? payload.drawIds
+        : (selectedDraws.length > 0 ? selectedDraws : []);
+      const drawDetails = rawTargetIds.map((id: string) => {
+        const d = drawCycles.find((c: any) => c.id === id);
+        const code = d?.drawCode ? String(d.drawCode).replace(/^#+/, '').trim() : '';
+        const dateStr = d ? (d.dateStr || d.date || (code ? `Kỳ #${code}` : '')) : (payload.drawDate || '');
+        return { id, code: code ? `#${code}` : '', dateStr };
+      });
+      const firstDraw = drawDetails[0];
+      const curDraw = firstDraw
+        ? null
+        : (drawCycles && drawCycles.length > 0 ? drawCycles[0] : null);
+      const fallbackCode = curDraw?.drawCode ? `#${String(curDraw.drawCode).replace(/^#+/, '').trim()}` : payload.drawCode;
+      const fallbackDate = curDraw ? (curDraw.dateStr || curDraw.date || fallbackCode || '') : (payload.drawDate || undefined);
 
       navigation.navigate('GamePayment', {
         ...payload,
-        drawId: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawId,
-        drawCode: cleanDrawCode ? `#${cleanDrawCode}` : payload.drawCode,
-        drawDate: payload.drawDate || drawDateStr,
+        drawIds: rawTargetIds.length > 0 ? rawTargetIds : payload.drawIds,
+        drawCodes: drawDetails.length > 0 ? drawDetails.map(d => d.code) : undefined,
+        drawDates: drawDetails.length > 0 ? drawDetails.map(d => d.dateStr) : undefined,
+        drawId: firstDraw?.id || fallbackCode || payload.drawId,
+        drawCode: firstDraw?.code || fallbackCode,
+        drawDate: payload.drawDate || firstDraw?.dateStr || fallbackDate,
         provinceName: payload.provinceName || route.params?.provinceName,
       });
     }
@@ -242,8 +267,6 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
   const [loto235Bao2Multiplier, setLoto235Bao2Multiplier] = useState<number>(10000);
   const [isLotoMultiplierModalVisible, setIsLotoMultiplierModalVisible] = useState(false);
   const [activeMultiplierBoardIndex, setActiveMultiplierBoardIndex] = useState<number | null>(null);
-  const [loto235DrawCount, setLoto235DrawCount] = useState<number>(1);
-  const [isLoto235DrawPickerVisible, setIsLoto235DrawPickerVisible] = useState(false);
 
   // Loto Cap States
   const [lotoCapPlayType, setLotoCapPlayType] = useState<string>('Lô tô 2 cặp');
@@ -1424,7 +1447,7 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
   };
 
   const getLoto235TotalCost = () => {
-    const numDraws = (selectedDraws && selectedDraws.length > 0) ? selectedDraws.length : (loto235DrawCount || 1);
+    const numDraws = (selectedDraws && selectedDraws.length > 0) ? selectedDraws.length : 1;
     if (loto235PlayType === 'Bao 2 số') {
       let count = loto235Bao2Numbers.length;
       if (loto235Bao2Filter === 'ĐẦU' || loto235Bao2Filter === 'ĐUÔI') {
@@ -1626,7 +1649,7 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
           const day = String(drawDate.getDate()).padStart(2, '0');
           const month = String(drawDate.getMonth() + 1).padStart(2, '0');
           const year = drawDate.getFullYear();
-          const dateFormatted = `${day}/${month}/${year} 18:00`;
+          const dateFormatted = `${day}/${month}/${year} 17:20`;
           const drawNum = 750 + startDayOffset + i;
           const drawCode = `#${String(drawNum).padStart(4, '0')}`;
 
@@ -1634,7 +1657,7 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
             id: `max4d_${year}${month}${day}`,
             drawCode: drawCode,
             label: `${drawCode} - ${dateFormatted}`,
-            timeStr: '18:00:00',
+            timeStr: '17:20:00',
             dateStr: dateFormatted,
             closeTime: drawDate.toISOString(),
           });
@@ -1658,16 +1681,13 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
       if (activeDrawsForGame.length > 0) {
         const formattedDraws = activeDrawsForGame.map((d: any) => {
           const closeTime = new Date(d.closeTime);
-          const isLotto535 = mappedGameCode === 'lotto_535';
-          // For lotto_535, closeTime is cutoff (12h/20h), draw time is 1 hour later (13h/21h)
-          const displayTime = isLotto535 ? new Date(closeTime.getTime() + 60 * 60 * 1000) : (d.drawTime ? new Date(d.drawTime) : closeTime);
 
-          const day = String(displayTime.getDate()).padStart(2, '0');
-          const month = String(displayTime.getMonth() + 1).padStart(2, '0');
-          const year = displayTime.getFullYear();
-          const hrs = String(displayTime.getHours()).padStart(2, '0');
-          const mins = String(displayTime.getMinutes()).padStart(2, '0');
-          const secs = String(displayTime.getSeconds()).padStart(2, '0');
+          const day = String(closeTime.getDate()).padStart(2, '0');
+          const month = String(closeTime.getMonth() + 1).padStart(2, '0');
+          const year = closeTime.getFullYear();
+          const hrs = String(closeTime.getHours()).padStart(2, '0');
+          const mins = String(closeTime.getMinutes()).padStart(2, '0');
+          const secs = String(closeTime.getSeconds()).padStart(2, '0');
           const dateFormatted = `${day}/${month}/${year} ${hrs}:${mins}`;
 
           return {
@@ -2120,21 +2140,15 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
         <TouchableOpacity
           style={styles.periodBox}
           onPress={() => {
-            if (isLoto235) {
-              setIsLoto235DrawPickerVisible(true);
-            } else {
-              setTempSelectedDrawIndex(selectedDrawIndex);
-              setIsStandardDrawPickerVisible(true);
-            }
+            setTempSelectedDrawIndex(selectedDrawIndex);
+            setIsStandardDrawPickerVisible(true);
           }}
         >
           <Text style={styles.periodLabel}>Kỳ quay:</Text>
           <Text style={styles.periodValueRed}>
             {isDrawLoading || !activeDraw
               ? 'Đang tải...'
-              : isLoto235
-                ? (loto235DrawCount > 1 ? `Đã chọn ${loto235DrawCount} kỳ` : `${activeDraw.dateStr}`)
-                : `${activeDraw.drawCode} - ${activeDraw.dateStr}`}
+              : `${activeDraw.drawCode} - ${activeDraw.dateStr}`}
           </Text>
           <Text style={styles.periodTime}>
             {`${formatTime(countdown)} ▼`}
@@ -3104,60 +3118,6 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
         </View>
       )}
 
-      {/* Chọn kỳ mua Lô tô 235 Modal */}
-      {isLoto235DrawPickerVisible && (
-        <View style={[styles.modalOverlay, { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.5)' }]}>
-          <View style={{ width: '85%', backgroundColor: '#FFFFFF', borderRadius: 14, overflow: 'hidden' }}>
-            <View style={{ backgroundColor: '#0084FA', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16 }}>
-              <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' }}>Chọn kỳ mua</Text>
-              <TouchableOpacity onPress={() => setIsLoto235DrawPickerVisible(false)}>
-                <X size={20} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
-
-            <View style={{ paddingVertical: 8, paddingHorizontal: 16 }}>
-              {[1, 2, 5, 10].map((count, index) => {
-                const isSelected = loto235DrawCount === count;
-                return (
-                  <TouchableOpacity
-                    key={count}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      paddingVertical: 14,
-                      borderBottomWidth: index === 3 ? 0 : 1,
-                      borderBottomColor: '#F0F2F5',
-                    }}
-                    onPress={() => {
-                      setLoto235DrawCount(count);
-                      if (drawCycles && drawCycles.length > 0) {
-                        setSelectedDraws(drawCycles.slice(0, count).map((d: any) => d.id));
-                      }
-                      setIsLoto235DrawPickerVisible(false);
-                    }}
-                  >
-                    <Text style={{ fontSize: 15, fontWeight: '600', color: '#0F2942' }}>
-                      {count} kỳ
-                    </Text>
-                    <View
-                      style={{
-                        width: 20,
-                        height: 20,
-                        borderRadius: 10,
-                        borderWidth: isSelected ? 6 : 1.5,
-                        borderColor: isSelected ? '#E51F27' : '#D0D5DD',
-                        backgroundColor: '#FFFFFF',
-                      }}
-                    />
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-      )}
-
       {/* Chọn kỳ mua Standard Modal */}
       {isStandardDrawPickerVisible && (
         <View style={[styles.modalOverlay, { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, justifyContent: 'flex-end' }]}>
@@ -3205,6 +3165,14 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
                 style={styles.drawConfirmBtn}
                 onPress={() => {
                   setSelectedDrawIndex(tempSelectedDrawIndex);
+                  const chosenCycle = standardDrawCycles[tempSelectedDrawIndex];
+                  if (chosenCycle?.id) {
+                    setSelectedDraws([chosenCycle.id]);
+                    setTempSelectedDraws([chosenCycle.id]);
+                  }
+                  if (chosenCycle?.closeTime) {
+                    setCountdown(Math.max(0, Math.floor((new Date(chosenCycle.closeTime).getTime() - Date.now()) / 1000)));
+                  }
                   setIsStandardDrawPickerVisible(false);
                 }}
               >

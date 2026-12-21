@@ -78,7 +78,8 @@ export default function CartScreen({ navigation }: any) {
                   }
 
                   const codeStr = cleanNum ? ` (#${cleanNum})` : '';
-                  return `• ${pureDate || item.drawDate}${codeStr}`;
+                  const multiDrawStr = Array.isArray(item.drawIds) && item.drawIds.length > 1 ? ` • ${item.drawIds.length} kỳ` : '';
+                  return `• ${pureDate || item.drawDate}${codeStr}${multiDrawStr}`;
                 })()}
               </Text>
             ) : null}
