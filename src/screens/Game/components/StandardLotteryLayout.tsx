@@ -1049,7 +1049,8 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
     } else {
       const boardA = standardBoards[0];
       const comb = getDientoan636CombinationsCount(dientoan636BaoType, boardA.numbers.length);
-      return comb * (boardA.multiplier || 10000) * drawCount;
+      const comboUnitCost = (boardA.multiplier || 10000) / 2;
+      return comb * comboUnitCost * drawCount;
     }
   };
 
@@ -1144,6 +1145,7 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
         return;
       }
       const comb = getDientoan636CombinationsCount(dientoan636BaoType, boardA.numbers.length);
+      const comboUnitCost = (boardA.multiplier || 10000) / 2;
       processCheckout({
         gameId,
         gameName,
@@ -1153,7 +1155,7 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
           id: 'A',
           isTC: false,
           numbers: boardA.numbers,
-          cost: comb * (boardA.multiplier || 10000)
+          cost: comb * comboUnitCost
         }],
         totalCost: getDientoan636TotalCost()
       });
