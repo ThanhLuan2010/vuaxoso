@@ -276,7 +276,7 @@ export default function GameLayoutBScreen({ route, navigation }: any) {
   const [activeSlotTab, setActiveSlotTab] = useState<number>(initialSlots);
   const [slots, setSlots] = useState<string[]>(Array(initialSlots).fill(''));
   const [activeSlotIndex, setActiveSlotIndex] = useState(0);
-  const [dynamicRate, setDynamicRate] = useState<number>(99);
+  const [dynamicRate, setDynamicRate] = useState<number>(99.9);
 
   useEffect(() => {
     const fetchGameConfig = async () => {
@@ -284,8 +284,10 @@ export default function GameLayoutBScreen({ route, navigation }: any) {
         const { data } = await api.get('/games');
         if (Array.isArray(data)) {
           const g = data.find((item: any) => item.code === gameId);
-          if (g?.payoutRates?.['Bao 2 số'] || g?.payoutRates?.['bao_2']) {
-            setDynamicRate(Number(g.payoutRates['Bao 2 số'] || g.payoutRates['bao_2']));
+          const rawRate = g?.payoutRates?.['Bao 2 số'] || g?.payoutRates?.['bao_2'] || g?.payoutRates?.['Bao lô tô 2 số'];
+          if (rawRate) {
+            const parsed = Number(rawRate);
+            setDynamicRate(parsed === 99 ? 99.9 : parsed);
           }
         }
       } catch (e) {}
@@ -299,7 +301,7 @@ export default function GameLayoutBScreen({ route, navigation }: any) {
   const drawCount = selectedDraws.length || 1;
   const singleDrawCost = unitAmount * 27;
   const totalCost = singleDrawCost * drawCount;
-  const winAmount = unitAmount * dynamicRate;
+  const winAmount = Math.round(unitAmount * dynamicRate);
 
   const handleLotoSubclassChange = (num: number) => {
     setActiveSlotTab(num);
@@ -358,6 +360,7 @@ export default function GameLayoutBScreen({ route, navigation }: any) {
           isTC: false,
           numbers: [slots.join('')],
           cost: singleDrawCost,
+          baseCost: unitAmount,
           unitAmount: unitAmount,
           multiplier: unitAmount,
         },
