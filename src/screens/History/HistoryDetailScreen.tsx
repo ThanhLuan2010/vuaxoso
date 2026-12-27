@@ -1815,6 +1815,34 @@ export default function HistoryDetailScreen() {
       return false;
     }
 
+    // 3.8. Các game Lô tô điện toán theo KQXS Miền Bắc (bao_loto_2, loto_235, loto_cap, truot_loto)
+    if (gType === 'truot_loto') {
+      return false;
+    }
+    if (gType === 'loto_cap') {
+      return winningXienNumbers.has(cleanWin.padStart(2, '0').slice(-2));
+    }
+    if (gType === 'bao_loto_2') {
+      return userBetNumbers.has(cleanWin.padStart(2, '0').slice(-2));
+    }
+    if (gType === 'loto_235') {
+      if (pType.includes('bao 2')) {
+        return userBetNumbers.has(cleanWin.padStart(2, '0').slice(-2));
+      }
+      const label = (rowLabel || '').trim();
+      if (label !== 'Đặc biệt' && label !== 'Giải Nhất') return false;
+      if (pType.includes('5 số') || pType.includes('5 so')) {
+        return userBetNumbers.has(cleanWin);
+      }
+      if (pType.includes('4 số') || pType.includes('4 so')) {
+        return cleanWin.length >= 4 && (userBetNumbers.has(cleanWin.slice(-4)) || userBetNumbers.has(cleanWin.slice(0, 4)));
+      }
+      if (pType.includes('3 số') || pType.includes('3 so')) {
+        return cleanWin.length >= 3 && (userBetNumbers.has(cleanWin.slice(-3)) || userBetNumbers.has(cleanWin.slice(0, 3)));
+      }
+      return cleanWin.length >= 2 && (userBetNumbers.has(cleanWin.slice(-2)) || userBetNumbers.has(cleanWin.slice(0, 2)));
+    }
+
     // 4. Các game khác (Vietlott, Keno, Điện toán)
     if (userBetNumbers.has(cleanWin)) return true;
     if (userBetNumbers.has(cleanWin.padStart(2, '0'))) return true;
