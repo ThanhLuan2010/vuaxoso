@@ -966,18 +966,35 @@ export default function HistoryDetailScreen() {
       const drawSpecial = ticket?.draw?.specialNumbers?.[0] || ticket?.specialNumbers?.[0] || (drawInfo?.specialNumbers?.[0]) || (winningNumbersList.length >= 6 ? winningNumbersList[5] : null);
       const cleanDrawSpecial = drawSpecial ? String(drawSpecial).trim().padStart(2, '0') : null;
 
-      const itemMain = flatNums.map((n: string) => n.padStart(2, '0'));
+      const itemMain = Array.from(new Set(flatNums.map((n: string) => n.padStart(2, '0'))));
       const mainMatches = itemMain.filter((n: string) => drawMain.has(n)).length;
 
+      const itemSpecial: string[] = Array.isArray(item?.specialNumbers)
+        ? Array.from(new Set<string>(item.specialNumbers.map((sn: any) => String(sn).trim().padStart(2, '0')).filter(Boolean)))
+        : [];
       let hasSpecial = false;
-      if (cleanDrawSpecial && item.specialNumbers && item.specialNumbers.length > 0) {
-        hasSpecial = item.specialNumbers.some((sn: any) => String(sn).trim().padStart(2, '0') === cleanDrawSpecial);
+      if (cleanDrawSpecial && itemSpecial.length > 0) {
+        hasSpecial = itemSpecial.some((sn: string) => sn === cleanDrawSpecial);
       }
 
-      // Luật trúng thưởng Lotto 5/35 & 5/70:
-      // - Hoặc trùng từ 3 số chính trở lên (3, 4, 5 số chính)
-      // - Hoặc trùng số đặc biệt (hasSpecial = true)
-      // Chỉ trùng 1 hoặc 2 số chính mà không trúng số đặc biệt -> KHÔNG TRÚNG!
+      if (gType === 'lotto_570') {
+        return mainMatches >= 1 || hasSpecial;
+      }
+
+      // Luật trúng thưởng Lotto 5/35 theo bảng Excel:
+      const mainLen = itemMain.length;
+      if (mainLen === 5 && itemSpecial.length >= 2) {
+        return mainMatches >= 4 || hasSpecial;
+      }
+      if (mainLen === 4) {
+        return hasSpecial && mainMatches >= 1;
+      }
+      if (mainLen === 6 || mainLen === 7) {
+        return mainMatches === 5 || (hasSpecial && mainMatches >= 1);
+      }
+      if (mainLen >= 8) {
+        return mainMatches === 5 || hasSpecial;
+      }
       return mainMatches >= 3 || hasSpecial;
     }
 
