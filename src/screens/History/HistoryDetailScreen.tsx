@@ -544,12 +544,13 @@ export default function HistoryDetailScreen() {
     );
   }, [winningNumbersList]);
 
-  const isNumberMatch = useCallback((n: string) => {
+  const isNumberMatch = useCallback((n: string, item?: any) => {
     if (!winningNumbersList || winningNumbersList.length === 0) return false;
     const cleanN = String(n || '').trim();
     if (!cleanN) return false;
 
     const gType = (ticket?.gameType || '').toLowerCase();
+    const pType = (item?.playType || ticket?.playType || '').toLowerCase();
 
     if (gType === 'than_tai_4' || gType === 'than_tai' || gType === 'dientoan_123' || gType === 'dientoan123') {
       return false;
@@ -574,6 +575,86 @@ export default function HistoryDetailScreen() {
     if (gType.includes('mega') || gType.includes('645')) {
       const mains = winningNumbersList.slice(0, 6).map((w: any) => String(w).trim().padStart(2, '0'));
       return mains.includes(cleanN.padStart(2, '0'));
+    }
+
+    if (gType === 'loto_235') {
+      const wClean = winningNumbersList.map((w: any) => String(w || '').trim());
+      if (pType.includes('bao 2')) {
+        const target2 = cleanN.padStart(2, '0').slice(-2);
+        return wClean.some((w: string) => w.padStart(2, '0').slice(-2) === target2);
+      }
+      if (pType.includes('5 số') || pType.includes('5 so') || cleanN.length === 5) {
+        const target5 = cleanN.padStart(5, '0').slice(-5);
+        for (let i = 0; i <= 9 && i < wClean.length; i++) {
+          if (wClean[i] && wClean[i].padStart(5, '0').slice(-5) === target5) return true;
+        }
+        const target4 = target5.slice(-4);
+        for (let i = 10; i <= 19 && i < wClean.length; i++) {
+          if (wClean[i] && wClean[i].padStart(4, '0').slice(-4) === target4) return true;
+        }
+        const target3 = target5.slice(-3);
+        for (let i = 20; i <= 22 && i < wClean.length; i++) {
+          if (wClean[i] && wClean[i].padStart(3, '0').slice(-3) === target3) return true;
+        }
+        const target2 = target5.slice(-2);
+        for (let i = 23; i <= 26 && i < wClean.length; i++) {
+          if (wClean[i] && wClean[i].padStart(2, '0').slice(-2) === target2) return true;
+        }
+        return false;
+      }
+      const d = (pType.includes('4 số') || pType.includes('4 so') || cleanN.length === 4) ? 4
+        : (pType.includes('3 số') || pType.includes('3 so') || cleanN.length === 3) ? 3
+        : 2;
+      const target = cleanN.padStart(d, '0').slice(-d);
+      const matchHeadOrTail = (s: string) => s.length >= 5 && (s.slice(-d) === target || s.slice(0, d) === target);
+      return matchHeadOrTail(wClean[0] || '') || matchHeadOrTail(wClean[1] || '');
+    }
+
+    if (gType.includes('keno')) {
+      const isKenoClLnLabel = (label: string): boolean => {
+        const l = label.trim().toLowerCase();
+        return (
+          l === 'lớn' || l === 'lon' ||
+          l === 'nhỏ' || l === 'nho' ||
+          l === 'hòa ln' || l === 'hoà ln' || l === 'hoa ln' ||
+          l === 'lớn 11-12' || l === 'lon 11-12' ||
+          l === 'nhỏ 11-12' || l === 'nho 11-12' ||
+          l === 'chẵn' || l === 'chan' ||
+          l === 'lẻ' || l === 'le' ||
+          l === 'hòa cl' || l === 'hoà cl' || l === 'hoa cl' ||
+          l === 'chẵn 11-12' || l === 'chan 11-12' ||
+          l === 'lẻ 11-12' || l === 'le 11-12'
+        );
+      };
+      const matchKenoClLn = (label: string): boolean => {
+        const l = label.trim().toLowerCase();
+        const nums = winningNumbersList.map((w: any) => parseInt(String(w || '').trim(), 10)).filter((x: number) => !isNaN(x));
+        if (nums.length === 0) return false;
+        const lonCount = nums.filter((x: number) => x >= 41 && x <= 80).length;
+        const nhoCount = nums.filter((x: number) => x >= 1 && x <= 40).length;
+        const chanCount = nums.filter((x: number) => x % 2 === 0).length;
+        const leCount = nums.filter((x: number) => x % 2 !== 0).length;
+        if (l === 'lớn' || l === 'lon') return lonCount >= 13;
+        if (l === 'nhỏ' || l === 'nho') return nhoCount >= 13;
+        if (l === 'hòa ln' || l === 'hoà ln' || l === 'hoa ln') return lonCount === 10 && nhoCount === 10;
+        if (l === 'lớn 11-12' || l === 'lon 11-12') return lonCount === 11 || lonCount === 12;
+        if (l === 'nhỏ 11-12' || l === 'nho 11-12') return nhoCount === 11 || nhoCount === 12;
+        if (l === 'chẵn' || l === 'chan') return chanCount >= 13;
+        if (l === 'lẻ' || l === 'le') return leCount >= 13;
+        if (l === 'hòa cl' || l === 'hoà cl' || l === 'hoa cl') return chanCount === 10 && leCount === 10;
+        if (l === 'chẵn 11-12' || l === 'chan 11-12') return chanCount === 11 || chanCount === 12;
+        if (l === 'lẻ 11-12' || l === 'le 11-12') return leCount === 11 || leCount === 12;
+        return false;
+      };
+
+      if (item?.numbers && Array.isArray(item.numbers) && item.numbers.some((x: any) => isKenoClLnLabel(String(x || '')))) {
+        return item.numbers.some((x: any) => matchKenoClLn(String(x || '')));
+      }
+      if (isKenoClLnLabel(cleanN)) {
+        return matchKenoClLn(cleanN);
+      }
+      const pad2 = cleanN.padStart(2, '0');
+      return winningNumbersList.some((w: any) => String(w).trim().padStart(2, '0') === pad2);
     }
 
     // 1. Khớp chính xác hoàn toàn (Keno, Vietlott 6/55, 6/45, Max 3D, v.v.)
@@ -681,17 +762,12 @@ export default function HistoryDetailScreen() {
     }
 
     // --- GAME 3: LOTO 235 & BAO LOTO 2 ---
-    if (gType === 'loto_235' || gType === 'bao_loto_2') {
+    if (gType === 'loto_235') {
+      return flatNums.some((n: string) => isNumberMatch(n, item));
+    }
+    if (gType === 'bao_loto_2') {
       const w2Set = new Set(winningNumbersList.map((n: any) => String(n).trim().padStart(2, '0').slice(-2)));
-      const w3Set = new Set(winningNumbersList.map((n: any) => String(n).trim().padStart(3, '0').slice(-3)));
-      const w5 = String(winningNumbersList[0] || '').trim();
-
-      return flatNums.some((n: string) => {
-        if (n.length === 2) return w2Set.has(n);
-        if (n.length === 3) return w3Set.has(n);
-        if (n.length === 5) return w5 === n;
-        return w2Set.has(n.slice(-2));
-      });
+      return flatNums.some((n: string) => w2Set.has(n.slice(-2)));
     }
 
     // --- GAME 4: LÔ ĐỀ / XỔ SỐ 3 MIỀN (MB, MT, MN, xoso_3mien, lode) ---
@@ -945,18 +1021,34 @@ export default function HistoryDetailScreen() {
       return flatNums.some((n: string) => allLast2Set.has(n.padStart(2, '0')));
     }
 
-    // --- GAME 5: KENO & BAO KENO ---
+    // --- GAME 5: KENO & BAO KENO & CL/LN ---
     if (gType.includes('keno')) {
+      const effectivePlayType = (item?.playType || ticket?.playType || '').toLowerCase();
+      const isClLn =
+        gType === 'clln_keno' ||
+        effectivePlayType.includes('chẵn') ||
+        effectivePlayType.includes('lớn') ||
+        rawNums.some((s: any) => isNaN(parseInt(String(s || '').trim(), 10)));
+      if (isClLn) {
+        return rawNums.some((s: any) => isNumberMatch(String(s || ''), item));
+      }
+
       const wSet = new Set(winningNumbersList.map((n: any) => String(n).trim().padStart(2, '0')));
       const matchCount = flatNums.filter((n: string) => wSet.has(n.padStart(2, '0'))).length;
+
+      if (gType === 'bao_keno' || effectivePlayType.includes('bao')) {
+        const bacMatch = (item?.playType || ticket?.playType || '').match(/Bậc\s+(\d+)/i);
+        const baoBac = bacMatch ? parseInt(bacMatch[1], 10) : (flatNums.length <= 10 ? flatNums.length : 2);
+        return matchCount >= baoBac;
+      }
+
       const bac = flatNums.length;
       if (bac === 1) return matchCount >= 1;
       if (bac === 2) return matchCount === 2;
-      if (bac === 3) return matchCount >= 2;
-      if (bac === 4) return matchCount >= 2;
+      if (bac === 3 || bac === 4) return matchCount >= 2;
       if (bac === 5 || bac === 6) return matchCount >= 3;
-      if (bac >= 7 && bac <= 9) return matchCount >= 4;
-      if (bac === 10) return matchCount >= 5 || matchCount === 0;
+      if (bac === 7) return matchCount >= 4;
+      if (bac >= 8 && bac <= 10) return matchCount >= 5 || matchCount === 0;
       return matchCount >= 2;
     }
 
@@ -977,11 +1069,7 @@ export default function HistoryDetailScreen() {
         hasSpecial = itemSpecial.some((sn: string) => sn === cleanDrawSpecial);
       }
 
-      if (gType === 'lotto_570') {
-        return mainMatches >= 1 || hasSpecial;
-      }
-
-      // Luật trúng thưởng Lotto 5/35 theo bảng Excel:
+      // Luật trúng thưởng Lotto 5/35 & 5/70 theo bảng Excel:
       const mainLen = itemMain.length;
       if (mainLen === 5 && itemSpecial.length >= 2) {
         return mainMatches >= 4 || hasSpecial;
@@ -995,6 +1083,9 @@ export default function HistoryDetailScreen() {
       if (mainLen >= 8) {
         return mainMatches === 5 || hasSpecial;
       }
+      if (gType === 'lotto_570') {
+        return mainMatches >= 1 || hasSpecial;
+      }
       return mainMatches >= 3 || hasSpecial;
     }
 
@@ -1002,6 +1093,7 @@ export default function HistoryDetailScreen() {
     if (gType.includes('power') || gType.includes('mega') || gType.includes('655') || gType.includes('645')) {
       const main6 = new Set(winningNumbersList.slice(0, 6).map((n: any) => String(n).trim().padStart(2, '0')));
       const matchCount = flatNums.filter((n: string) => main6.has(n.padStart(2, '0'))).length;
+      if (flatNums.length === 5) return matchCount >= 2; // Bao 5 trúng từ 2 số
       return matchCount >= 3;
     }
 
@@ -1651,6 +1743,68 @@ export default function HistoryDetailScreen() {
         return false;
       }
 
+      // 22.5. Đảo 2 số / 3 càng đảo / 4 càng đảo (kiểm tra Đầu trước)
+      if (pType.includes('4c đảo đầu g1') || pType.includes('4c dao dau g1') || pType.includes('4 càng đảo đầu g1') || pType.includes('4 càng đảo đầu giải 1')) {
+        if (label !== 'Giải Nhất') return false;
+        const target = cleanWin.slice(0, 4);
+        return Array.from(userBetNumbers).some(bet => isPermDigits(String(bet).trim().padStart(4, '0').slice(-4), target));
+      }
+      if (pType.includes('4c đảo đầu đb') || pType.includes('4c dao dau db') || pType.includes('4 càng đảo đầu đb')) {
+        if (label !== 'Đặc biệt') return false;
+        const target = cleanWin.slice(0, 4);
+        return Array.from(userBetNumbers).some(bet => isPermDigits(String(bet).trim().padStart(4, '0').slice(-4), target));
+      }
+      if (pType.includes('4c đảo g1') || pType.includes('4c dao g1') || pType.includes('4 càng đảo g1') || pType.includes('4 càng đảo giải 1')) {
+        if (label !== 'Giải Nhất') return false;
+        const target = cleanWin.slice(-4);
+        return Array.from(userBetNumbers).some(bet => isPermDigits(String(bet).trim().padStart(4, '0').slice(-4), target));
+      }
+      if (pType.includes('4c đảo đb') || pType.includes('4c dao db') || pType.includes('4 càng đảo đb')) {
+        if (label !== 'Đặc biệt') return false;
+        const target = cleanWin.slice(-4);
+        return Array.from(userBetNumbers).some(bet => isPermDigits(String(bet).trim().padStart(4, '0').slice(-4), target));
+      }
+      if (pType.includes('3c đảo đầu g1') || pType.includes('3c dao dau g1') || pType.includes('3 càng đảo đầu g1') || pType.includes('3 càng đảo đầu giải 1')) {
+        if (label !== 'Giải Nhất') return false;
+        const target = cleanWin.slice(0, 3);
+        return Array.from(userBetNumbers).some(bet => isPermDigits(String(bet).trim().padStart(3, '0').slice(-3), target));
+      }
+      if (pType.includes('3c đảo đầu đb') || pType.includes('3c dao dau db') || pType.includes('3 càng đảo đầu đb')) {
+        if (label !== 'Đặc biệt') return false;
+        const target = cleanWin.slice(0, 3);
+        return Array.from(userBetNumbers).some(bet => isPermDigits(String(bet).trim().padStart(3, '0').slice(-3), target));
+      }
+      if (pType.includes('3c đảo g1') || pType.includes('3c dao g1') || pType.includes('3 càng đảo g1') || pType.includes('3 càng đảo giải 1')) {
+        if (label !== 'Giải Nhất') return false;
+        const target = cleanWin.slice(-3);
+        return Array.from(userBetNumbers).some(bet => isPermDigits(String(bet).trim().padStart(3, '0').slice(-3), target));
+      }
+      if (pType.includes('3c đảo đb') || pType.includes('3c dao db') || pType.includes('3 càng đảo đb')) {
+        if (label !== 'Đặc biệt') return false;
+        const target = cleanWin.slice(-3);
+        return Array.from(userBetNumbers).some(bet => isPermDigits(String(bet).trim().padStart(3, '0').slice(-3), target));
+      }
+      if (pType.includes('đảo đầu g1') || pType.includes('dao dau g1') || pType.includes('đảo đầu giải 1')) {
+        if (label !== 'Giải Nhất') return false;
+        const target = cleanWin.slice(0, 2);
+        return Array.from(userBetNumbers).some(bet => isPermDigits(String(bet).trim().padStart(2, '0').slice(-2), target));
+      }
+      if (pType.includes('đảo đầu đb') || pType.includes('dao dau db')) {
+        if (label !== 'Đặc biệt') return false;
+        const target = cleanWin.slice(0, 2);
+        return Array.from(userBetNumbers).some(bet => isPermDigits(String(bet).trim().padStart(2, '0').slice(-2), target));
+      }
+      if (pType.includes('đảo g1') || pType.includes('dao g1') || pType.includes('đảo giải 1')) {
+        if (label !== 'Giải Nhất') return false;
+        const target = cleanWin.slice(-2);
+        return Array.from(userBetNumbers).some(bet => isPermDigits(String(bet).trim().padStart(2, '0').slice(-2), target));
+      }
+      if (pType.includes('đảo đb') || pType.includes('dao db')) {
+        if (label !== 'Đặc biệt') return false;
+        const target = cleanWin.slice(-2);
+        return Array.from(userBetNumbers).some(bet => isPermDigits(String(bet).trim().padStart(2, '0').slice(-2), target));
+      }
+
       // 23. 3 Càng đầu ĐB: 3 chữ số đầu của giải Đặc biệt
       if (pType.includes('3 càng đầu đb') || pType.includes('3 cang dau db')) {
         if (label !== 'Đặc biệt') return false;
@@ -1847,17 +2001,35 @@ export default function HistoryDetailScreen() {
         return userBetNumbers.has(cleanWin.padStart(2, '0').slice(-2));
       }
       const label = (rowLabel || '').trim();
-      if (label !== 'Đặc biệt' && label !== 'Giải Nhất') return false;
       if (pType.includes('5 số') || pType.includes('5 so')) {
-        return userBetNumbers.has(cleanWin);
+        const bet5List = Array.from(userBetNumbers)
+          .map(b => String(b).trim())
+          .filter(b => b.length === 5);
+        if (['Đặc biệt', 'Giải Nhất', 'Giải Nhì', 'Giải Ba'].includes(label)) {
+          return bet5List.includes(cleanWin.padStart(5, '0').slice(-5));
+        }
+        if (label === 'Giải Tư' || label === 'Giải Năm') {
+          const w4 = cleanWin.padStart(4, '0').slice(-4);
+          return bet5List.some(b => b.slice(-4) === w4);
+        }
+        if (label === 'Giải Sáu') {
+          const w3 = cleanWin.padStart(3, '0').slice(-3);
+          return bet5List.some(b => b.slice(-3) === w3);
+        }
+        if (label === 'Giải Bảy') {
+          const w2 = cleanWin.padStart(2, '0').slice(-2);
+          return bet5List.some(b => b.slice(-2) === w2);
+        }
+        return false;
       }
+      if (label !== 'Đặc biệt' && label !== 'Giải Nhất') return false;
       if (pType.includes('4 số') || pType.includes('4 so')) {
-        return cleanWin.length >= 4 && (userBetNumbers.has(cleanWin.slice(-4)) || userBetNumbers.has(cleanWin.slice(0, 4)));
+        return cleanWin.length >= 5 && (userBetNumbers.has(cleanWin.slice(-4)) || userBetNumbers.has(cleanWin.slice(0, 4)));
       }
       if (pType.includes('3 số') || pType.includes('3 so')) {
-        return cleanWin.length >= 3 && (userBetNumbers.has(cleanWin.slice(-3)) || userBetNumbers.has(cleanWin.slice(0, 3)));
+        return cleanWin.length >= 5 && (userBetNumbers.has(cleanWin.slice(-3)) || userBetNumbers.has(cleanWin.slice(0, 3)));
       }
-      return cleanWin.length >= 2 && (userBetNumbers.has(cleanWin.slice(-2)) || userBetNumbers.has(cleanWin.slice(0, 2)));
+      return cleanWin.length >= 5 && (userBetNumbers.has(cleanWin.slice(-2)) || userBetNumbers.has(cleanWin.slice(0, 2)));
     }
 
     // 4. Các game khác (Vietlott, Keno, Điện toán)
@@ -2534,7 +2706,7 @@ export default function HistoryDetailScreen() {
                       ticket?.playType?.toLowerCase().includes('pro');
                     const shouldSplitRow = isMax3dGame && (isSplitPlayType || itemNumbers.length === 6 || itemNumbers.length === 2);
                     return itemNumbers.map((n: string, i: number) => {
-                      const isWinNum = isMax4d ? isMax4dDigitMatch(item, i) : isMax3d ? isMax3dDigitMatch(item, i) : isThanTai4 ? isThanTai4DigitMatch(item, i) : ((isLode || isKienThiet) ? isLodeBetNumberMatch(n, item) : isNumberMatch(n));
+                      const isWinNum = isMax4d ? isMax4dDigitMatch(item, i) : isMax3d ? isMax3dDigitMatch(item, i) : isThanTai4 ? isThanTai4DigitMatch(item, i) : ((isLode || isKienThiet) ? isLodeBetNumberMatch(n, item) : isNumberMatch(n, item));
                       const showDivider = shouldSplitRow && ((itemNumbers.length === 6 && i === 3) || (itemNumbers.length === 2 && i === 1));
                       return (
                         <React.Fragment key={i}>

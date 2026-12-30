@@ -463,6 +463,7 @@ export default function KenoGameLayout({ route, navigation }: any) {
           isTC: false,
           numbers: baoNumbers,
           cost: cost / drawCount,
+          baseCost: baoMultiplier,
           multiplier: baoMultiplier,
           unitAmount: baoMultiplier,
         }
@@ -477,7 +478,7 @@ export default function KenoGameLayout({ route, navigation }: any) {
       prev.map((b) => {
         if (b.id === boardId) {
           const options = b.type === 'ln'
-            ? ['Lớn', 'Hòa LN', 'Nhỏ']
+            ? ['Lớn', 'Hòa LN', 'Nhỏ', 'Lớn 11-12', 'Nhỏ 11-12']
             : ['Chẵn', 'Hòa CL', 'Lẻ', 'Chẵn 11-12', 'Lẻ 11-12'];
           const randomOpt = options[Math.floor(Math.random() * options.length)];
           return { ...b, selection: randomOpt };
@@ -491,7 +492,7 @@ export default function KenoGameLayout({ route, navigation }: any) {
     setClLnBoards((prev) =>
       prev.map((b) => {
         const options = b.type === 'ln'
-          ? ['Lớn', 'Hòa LN', 'Nhỏ']
+          ? ['Lớn', 'Hòa LN', 'Nhỏ', 'Lớn 11-12', 'Nhỏ 11-12']
           : ['Chẵn', 'Hòa CL', 'Lẻ', 'Chẵn 11-12', 'Lẻ 11-12'];
         const randomOpt = options[Math.floor(Math.random() * options.length)];
         return { ...b, selection: randomOpt };
@@ -1003,37 +1004,71 @@ export default function KenoGameLayout({ route, navigation }: any) {
                     {/* Options list */}
                     <View style={styles.clLnOptionsContainer}>
                       {isLN ? (
-                        <View style={styles.clLnOptionsSubRow}>
-                          {['Lớn', 'Hòa LN', 'Nhỏ'].map((opt) => {
-                            const isSelected = board.selection === opt;
-                            return (
-                              <TouchableOpacity
-                                key={opt}
-                                style={[
-                                  styles.clLnPillBtn,
-                                  isSelected && styles.clLnPillBtnActive
-                                ]}
-                                onPress={() => {
-                                  setClLnBoards((prev) =>
-                                    prev.map((b) =>
-                                      b.id === board.id
-                                        ? { ...b, selection: isSelected ? null : opt }
-                                        : b
-                                    )
-                                  );
-                                }}
-                              >
-                                <Text
+                        <View style={styles.clLnOptionsGrid}>
+                          <View style={styles.clLnOptionsSubRow}>
+                            {['Lớn', 'Hòa LN', 'Nhỏ'].map((opt) => {
+                              const isSelected = board.selection === opt;
+                              return (
+                                <TouchableOpacity
+                                  key={opt}
                                   style={[
-                                    styles.clLnPillBtnText,
-                                    isSelected && styles.clLnPillBtnTextActive,
+                                    styles.clLnPillBtn,
+                                    isSelected && styles.clLnPillBtnActive
                                   ]}
+                                  onPress={() => {
+                                    setClLnBoards((prev) =>
+                                      prev.map((b) =>
+                                        b.id === board.id
+                                          ? { ...b, selection: isSelected ? null : opt }
+                                          : b
+                                      )
+                                    );
+                                  }}
                                 >
-                                  {opt}
-                                </Text>
-                              </TouchableOpacity>
-                            );
-                          })}
+                                  <Text
+                                    style={[
+                                      styles.clLnPillBtnText,
+                                      isSelected && styles.clLnPillBtnTextActive,
+                                    ]}
+                                  >
+                                    {opt}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                          <View style={styles.clLnOptionsSubRow}>
+                            {['Lớn 11-12', 'Nhỏ 11-12'].map((opt) => {
+                              const isSelected = board.selection === opt;
+                              return (
+                                <TouchableOpacity
+                                  key={opt}
+                                  style={[
+                                    styles.clLnPillBtn,
+                                    isSelected && styles.clLnPillBtnActive
+                                  ]}
+                                  onPress={() => {
+                                    setClLnBoards((prev) =>
+                                      prev.map((b) =>
+                                        b.id === board.id
+                                          ? { ...b, selection: isSelected ? null : opt }
+                                          : b
+                                      )
+                                    );
+                                  }}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.clLnPillBtnText,
+                                      isSelected && styles.clLnPillBtnTextActive,
+                                    ]}
+                                  >
+                                    {opt}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
                         </View>
                       ) : (
                         <View style={styles.clLnOptionsGrid}>
@@ -1180,12 +1215,12 @@ export default function KenoGameLayout({ route, navigation }: any) {
                 {/* HOÀ (Chẵn Lẻ) */}
                 <View style={styles.prizeRow}>
                   <View style={styles.prizeLeftCol}>
-                    <Text style={styles.prizeTypeTitle}>HOÀ</Text>
+                    <Text style={styles.prizeTypeTitle}>HOÀ CL</Text>
                   </View>
                   <View style={styles.prizeRightCol}>
                     <View style={styles.prizeDetailRow}>
                       <Text style={styles.prizeDetailText}>KQ có 10 số chẵn và 10 số lẻ</Text>
-                      <Text style={styles.prizeValueRed}>x2</Text>
+                      <Text style={styles.prizeValueRed}>x2.6</Text>
                     </View>
                   </View>
                 </View>
@@ -1214,12 +1249,12 @@ export default function KenoGameLayout({ route, navigation }: any) {
                   </View>
                   <View style={styles.prizeRightCol}>
                     <View style={styles.prizeDetailRow}>
-                      <Text style={styles.prizeDetailText}>TH1: có 13 hoặc 14 số lẻ</Text>
-                      <Text style={styles.prizeValueRed}>x4</Text>
+                      <Text style={styles.prizeDetailText}>TH1: KQ có 15 số lẻ trở lên</Text>
+                      <Text style={styles.prizeValueRed}>x20</Text>
                     </View>
                     <View style={styles.prizeDetailRow}>
-                      <Text style={styles.prizeDetailText}>TH2: có 15 số lẻ trở lên</Text>
-                      <Text style={styles.prizeValueRed}>x20</Text>
+                      <Text style={styles.prizeDetailText}>TH2: KQ có 13 hoặc 14 số lẻ</Text>
+                      <Text style={styles.prizeValueRed}>x4</Text>
                     </View>
                   </View>
                 </View>
@@ -1233,12 +1268,27 @@ export default function KenoGameLayout({ route, navigation }: any) {
                   </View>
                   <View style={styles.prizeRightCol}>
                     <View style={styles.prizeDetailRow}>
-                      <Text style={styles.prizeDetailText}>TH1: KQ có 13 số lớn trở lên</Text>
-                      <Text style={styles.prizeValueRed}>x2.6</Text>
+                      <Text style={styles.prizeDetailText}>TH1: KQ có 15 số lớn trở lên</Text>
+                      <Text style={styles.prizeValueRed}>x20</Text>
                     </View>
                     <View style={styles.prizeDetailRow}>
-                      <Text style={styles.prizeDetailText}>TH2: KQ có 11 hoặc 12 số lớn</Text>
-                      <Text style={styles.prizeValueRed}>x1</Text>
+                      <Text style={styles.prizeDetailText}>TH2: KQ có 13 hoặc 14 số lớn</Text>
+                      <Text style={styles.prizeValueRed}>x4</Text>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.prizeDivider} />
+
+                {/* LỚN 11-12 */}
+                <View style={styles.prizeRow}>
+                  <View style={styles.prizeLeftCol}>
+                    <Text style={styles.prizeTypeTitle}>LỚN 11-12</Text>
+                  </View>
+                  <View style={styles.prizeRightCol}>
+                    <View style={styles.prizeDetailRow}>
+                      <Text style={styles.prizeDetailText}>KQ có 11 hoặc 12 số lớn</Text>
+                      <Text style={styles.prizeValueRed}>x2</Text>
                     </View>
                   </View>
                 </View>
@@ -1248,12 +1298,27 @@ export default function KenoGameLayout({ route, navigation }: any) {
                 {/* HOÀ (Lớn Nhỏ) */}
                 <View style={styles.prizeRow}>
                   <View style={styles.prizeLeftCol}>
-                    <Text style={styles.prizeTypeTitle}>HOÀ</Text>
+                    <Text style={styles.prizeTypeTitle}>HOÀ LN</Text>
                   </View>
                   <View style={styles.prizeRightCol}>
                     <View style={styles.prizeDetailRow}>
                       <Text style={styles.prizeDetailText}>KQ có 10 số lớn và 10 số nhỏ</Text>
                       <Text style={styles.prizeValueRed}>x2.6</Text>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.prizeDivider} />
+
+                {/* NHỎ 11-12 */}
+                <View style={styles.prizeRow}>
+                  <View style={styles.prizeLeftCol}>
+                    <Text style={styles.prizeTypeTitle}>NHỎ 11-12</Text>
+                  </View>
+                  <View style={styles.prizeRightCol}>
+                    <View style={styles.prizeDetailRow}>
+                      <Text style={styles.prizeDetailText}>KQ có 11 hoặc 12 số nhỏ</Text>
+                      <Text style={styles.prizeValueRed}>x2</Text>
                     </View>
                   </View>
                 </View>
@@ -1267,12 +1332,12 @@ export default function KenoGameLayout({ route, navigation }: any) {
                   </View>
                   <View style={styles.prizeRightCol}>
                     <View style={styles.prizeDetailRow}>
-                      <Text style={styles.prizeDetailText}>TH1: KQ có 11 hoặc 12 số nhỏ</Text>
-                      <Text style={styles.prizeValueRed}>x1</Text>
+                      <Text style={styles.prizeDetailText}>TH1: KQ có 15 số nhỏ trở lên</Text>
+                      <Text style={styles.prizeValueRed}>x20</Text>
                     </View>
                     <View style={styles.prizeDetailRow}>
-                      <Text style={styles.prizeDetailText}>TH2: KQ có 13 số nhỏ trở lên</Text>
-                      <Text style={styles.prizeValueRed}>x2.6</Text>
+                      <Text style={styles.prizeDetailText}>TH2: KQ có 13 hoặc 14 số nhỏ</Text>
+                      <Text style={styles.prizeValueRed}>x4</Text>
                     </View>
                   </View>
                 </View>
@@ -1423,14 +1488,14 @@ export default function KenoGameLayout({ route, navigation }: any) {
             <View style={styles.pickerContent}>
               <Text style={styles.pickerTitle}>Chọn Loại Bao</Text>
               <ScrollView style={styles.pickerList}>
-                {[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((val) => (
+                {[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((val) => (
                   <TouchableOpacity
                     key={val}
                     style={[styles.pickerItem, baoType === val && styles.pickerItemActive]}
                     onPress={() => {
                       setBaoType(val);
                       if (baoBac >= val) {
-                        setBaoBac(val - 1);
+                        setBaoBac(Math.max(2, val - 1));
                       }
                       setBaoNumbers([]);
                       setIsBaoTypePickerVisible(false);
@@ -1458,18 +1523,21 @@ export default function KenoGameLayout({ route, navigation }: any) {
             <View style={styles.pickerContent}>
               <Text style={styles.pickerTitle}>Chọn Bậc Chơi</Text>
               <ScrollView style={styles.pickerList}>
-                {Array.from({ length: Math.min(baoType - 1, 10) }, (_, i) => i + 1).map((val) => (
+                {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => (
                   <TouchableOpacity
                     key={val}
                     style={[styles.pickerItem, baoBac === val && styles.pickerItemActive]}
                     onPress={() => {
                       setBaoBac(val);
+                      if (baoType <= val) {
+                        setBaoType(Math.min(12, val + 1));
+                      }
                       setBaoNumbers([]);
                       setIsBaoBacPickerVisible(false);
                     }}
                   >
                     <Text style={[styles.pickerItemText, baoBac === val && styles.pickerItemTextActive]}>
-                      Bậc {val}
+                      Bậc {val} (tối thiểu Bao {val + 1})
                     </Text>
                   </TouchableOpacity>
                 ))}

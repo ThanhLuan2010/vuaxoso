@@ -907,7 +907,7 @@ export default function StandardLotteryLayout({ route, navigation }: any) {
       const mainBaoCount = lottoMainBao;
       let costPerBaoAt10k = 10000;
       if (mainBaoCount === 4) {
-        costPerBaoAt10k = gameId === 'lotto_570' ? 660000 : 310000;
+        costPerBaoAt10k = 310000;
       } else {
         const c = (n: number, k: number) => {
           let r = 1;

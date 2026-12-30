@@ -119,6 +119,7 @@ const BET_DATA: Record<'mn_mt' | 'mb', Record<MainCategory, BetOption[]>> = {
       { name: '3 Càng đầu ĐB', multiplier: 1, rate: 980 },
       { name: '3 Càng giải 6', multiplier: 3, rate: 980 },
       { name: '3 Càng giải 1', multiplier: 1, rate: 980 },
+      { name: '3 Càng đầu giải 1', multiplier: 1, rate: 980 },
       { name: '3 Càng đầu đuôi', multiplier: 4, rate: 980 },
       { name: 'Xiên 3 càng ĐB', multiplier: 1, rate: 3.2 },
       { name: 'Xiên 3 càng giải 1', multiplier: 1, rate: 3.2 },
